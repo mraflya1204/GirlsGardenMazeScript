@@ -41,6 +41,7 @@ SCREENS = [
     ("loading", "sys_loading", (760, 300, 400, 400)),  # "ZG" logo, as the JP tool's Sys_Loading
     ("support_select", "title_support_select", (850, 200, 680, 130)),
     ("select_helper", "title_select_helper", (100, 0, 400, 100)),
+    ("mid_shop", "title_mid_shop", (60, 640, 480, 150)),  # "Choose a Relic to purchase for Ore"
 ]
 
 # "Select type for Support" cards (after a boss battle that isn't the last)
@@ -294,6 +295,14 @@ class Bot:
         self.click(pos, "support_select", "Leave")
         return True
 
+    def on_mid_shop(self, img):
+        """Relic shop in the middle of a maze: never buy, just Leave."""
+        pos = v.find(img, "btn_leave_support", (1550, 870, 370, 130), 0.8)
+        if pos:
+            self.click(pos, "mid_shop", "Leave")
+            return True
+        return False
+
     def on_select_helper(self, img):
         """Place the rented SUPPORT unit into an empty formation slot, then OK."""
         ok = v.find(img, "btn_ok_helper", (1500, 880, 400, 120), 0.8)
@@ -481,6 +490,7 @@ class Bot:
             "loading": lambda img: True,  # just wait
             "support_select": self.on_support_select,
             "select_helper": self.on_select_helper,
+            "mid_shop": self.on_mid_shop,
         }
         last_screen, since = None, time.time()
         idle_since = time.time()
