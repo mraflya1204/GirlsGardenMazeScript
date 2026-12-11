@@ -109,9 +109,10 @@ ROUTE_COLUMN_HALF_WIDTH = 150
 # Shop
 ORE_REGION = (1660, 55, 170, 50)
 MENU = {"daily": (115, 322), "type_gear": (115, 441), "mining": (115, 560), "artifacts": (115, 679)}
-TYPE_TABS = [("Physical", 412, "gear_tab_physical_active"),
-             ("EN", 625, "gear_tab_en_active"),
-             ("Agile", 838, "gear_tab_agile_active")]
+TYPE_TABS = {"Physical": (412, "gear_tab_physical_active"),   # same tabs in Type Gear and Artifacts
+             "EN": (625, "gear_tab_en_active"),
+             "Agile": (838, "gear_tab_agile_active")}
+MENU_SLOTS = {"type_gear": 4, "artifacts": 5, "mining": 3}      # items per tab
 TAB_Y = 173
 AREA_DIGITS = (1300, 290, 440, 140)       # Maze Dive "START AREA 010"
 AREA_RIGHT = (1812, 352)                  # right arrow: +1 per press
@@ -654,13 +655,13 @@ class Bot:
                                                     whitelist="Lv0123456789/"))
         return bool(lv) and int(lv.group(1)) >= int(lv.group(2))
 
-    def upgrade_menu(self, key, n_slots, tabs=True):
+    def upgrade_menu(self, key, n_slots, tabs=()):
         """Type Gear / Artifacts / Mining: press Use or level-up on each item in order.
         Sets self.not_maxed if any item isn't maxed. Returns False once the Ore is gone."""
         self.open_menu(key)
-        for tab in (TYPE_TABS if tabs else [None]):
+        for tab in (tabs or [None]):
             if tab:
-                self.open_type_tab(*tab)
+                self.open_type_tab(tab, *TYPE_TABS[tab])
             self.multiplier_max()
             for i in range(n_slots):
                 for _ in range(30):  # a gear can need many presses (max is Lv10 or Lv20)
@@ -675,7 +676,7 @@ class Bot:
                     if r < 80 and g > 130 and b > 130:  # teal "Not enough materials"
                         self.not_maxed = True
                         break
-                    self.click(SLOTS[i], "shop", f"{key} {tab[0] if tab else ''} item {i + 1} (ore {ore})")
+                    self.click(SLOTS[i], "shop", f"{key} {tab or ''} item {i + 1} (ore {ore})")
                     after = self.shop_look()
                     if self.ore(after) == ore and np.array_equal(
                             v.crop(after, slot_lv_region(i)), v.crop(img, slot_lv_region(i))):
@@ -686,15 +687,16 @@ class Bot:
 
     def on_shop(self, img):
         if self.dry:
-            log.info("[dry-run] shop: ore=%s — would run Type Gear → Artifacts → Mining → Done",
-                     self.ore(img))
+            log.info("[dry-run] shop: ore=%s — would run %s → Done", self.ore(img),
+                     " → ".join(f"{s['menu']} ({', '.join(s['tabs'])})" if s.get("tabs") else s["menu"]
+                                for s in self.s["shop_order"]))
             return True
         log.info("shop: %s Ore to spend", self.ore(img))
         self.not_maxed = False
-        # Daily is skipped (user's choice). Stops early once the Ore is gone.
-        if (self.upgrade_menu("type_gear", 4)
-                and self.upgrade_menu("artifacts", 5)
-                and self.upgrade_menu("mining", 3, tabs=False)
+        # Daily is skipped (user's choice).
+        # Order from config/shop_priority.yaml. Stops early once the Ore is gone.
+        if (all(self.upgrade_menu(step["menu"], MENU_SLOTS[step["menu"]], step.get("tabs", ()))
+                for step in self.s["shop_order"])
                 and not self.not_maxed):
             log.info("every Tune-up item is maxed — the start area will be raised by %d",
                      AREA_STEP)
@@ -820,4 +822,23 @@ def load_config():
     relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
     supports = yaml.safe_load((ROOT / "config" / "support_priority.yaml").read_text())["priority"]
     helpers = yaml.safe_load((ROOT / "config" / "helper_priority.yaml").read_text())["priority"]
+    settings["shop_order"] = load_shop_order()
     return settings, relics, supports, helpers
+
+
+def load_shop_order():
+    """config/shop_priority.yaml, checked so a typo fails at start-up, not mid-shop."""
+    order = yaml.safe_load((ROOT / "config" / "shop_priority.yaml").read_text())["order"]
+    for step in order:
+        menu = step.get("menu")
+        if menu not in MENU_SLOTS:
+            raise ValueError(f"shop_priority.yaml: unknown menu {menu!r} (use {', '.join(MENU_SLOTS)})")
+        tabs = step.get("tabs") or []
+        if menu == "mining" and tabs:
+            raise ValueError("shop_priority.yaml: mining has no tabs")
+        if menu != "mining" and not tabs:
+            raise ValueError(f"shop_priority.yaml: {menu} needs tabs, e.g. [EN, Agile, Physical]")
+        for tab in tabs:
+            if tab not in TYPE_TABS:
+                raise ValueError(f"shop_priority.yaml: unknown tab {tab!r} (use {', '.join(TYPE_TABS)})")
+    return order

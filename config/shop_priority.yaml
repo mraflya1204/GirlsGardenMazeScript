@@ -1,0 +1,11 @@
+# Order the Tune-up shop spends Tatsumiya Ore in, top to bottom. Daily is never visited.
+#   menu: type_gear, artifacts or mining
+#   tabs: Physical, EN, Agile, in the order to go through them (type_gear and artifacts only)
+# Within a tab, items go top-left -> top-right -> next row, each until maxed or out of Ore.
+# The shop leaves with Done as soon as the Ore is gone.
+order:
+  - menu: artifacts
+    tabs: [EN, Agile, Physical]
+  - menu: type_gear
+    tabs: [EN, Agile, Physical]
+  - menu: mining        # Funds -> Training Report -> Technical Report
