@@ -69,9 +69,6 @@ HELPER_VIEW_TOP = 150                       # a card's title must be below this 
 HELPER_TITLE = (-465, -192, 630, 46)
 HELPER_OWNER = (-150, -124, 300, 40)
 HELPER_BADGE = (-460, -60, 110, 110)
-HELPER_SCROLL_AT = (1225, 500)
-HELPER_SCROLL_NOTCHES = 30                  # ~165 px: every card is fully visible on some page
-HELPER_MAX_PAGES = 20
 
 # "Select Helper" formation screen (after Join)
 FORMATION_REGION = (100, 575, 870, 290)     # the 6 slots, front row then back row
@@ -395,49 +392,25 @@ class Bot:
             return i
         return None
 
-    def helper_pages(self):
-        """Scroll from the top of the list to the bottom, yielding each page's image."""
-        self.game.scroll(*HELPER_SCROLL_AT, 150)  # to the top
-        self.wait(1.5)
-        img = self.look()
-        for _ in range(HELPER_MAX_PAGES):
-            yield img
-            before = v.crop(img, HELPER_VIEW).astype(np.int16)
-            self.game.scroll(*HELPER_SCROLL_AT, -HELPER_SCROLL_NOTCHES)
-            self.wait(1.2)
-            img = self.look()
-            if np.abs(v.crop(img, HELPER_VIEW).astype(np.int16) - before).mean() < 1.0:
-                return  # the list didn't move: bottom reached
-
     def on_helper_list(self, img):
-        """Pick the best helper from config/helper_priority.yaml (whole list checked), else Leave."""
-        if self.dry:
-            for pos, title, owner, lr in self.helper_cards(img):
-                log.info("[dry-run] helper %r by %r%s -> rank %s", title, owner, " (LR)" if lr else "",
-                         self.helper_rank(title, owner, lr))
-            return True
+        """Join the best helper from config/helper_priority.yaml among the first 4 cards
+        (the wanted one is always there, so no scrolling), else Leave."""
         best = None
-        for img in self.helper_pages():  # pass 1: find the best rank anywhere in the list
-            for pos, title, owner, lr in self.helper_cards(img):
-                rank = self.helper_rank(title, owner, lr)
-                if rank is not None and (best is None or rank < best):
-                    best = rank
-            if best == 0:
-                break
+        for pos, title, owner, lr in self.helper_cards(img):
+            rank = self.helper_rank(title, owner, lr)
+            log.info("helper %r by %r%s -> rank %s", title, owner, " (LR)" if lr else "", rank)
+            if rank is not None and (best is None or rank < best[0]):
+                best = (rank, pos)
         if best is None:
-            pos = v.find(self.look(), "btn_leave_support", (1550, 870, 370, 130), 0.8)
+            pos = v.find(img, "btn_leave_support", (1550, 870, 370, 130), 0.8)
             if not pos:
                 return False
-            log.info("no wanted helper in the list — leaving")
+            log.info("no wanted helper in the first 4 — leaving")
             self.click(pos, "helper_list", "Leave")
             return True
-        want = self.helpers[best]
-        for img in self.helper_pages():  # pass 2: go back to it and Join
-            for pos, title, owner, lr in self.helper_cards(img):
-                if self.helper_rank(title, owner, lr) == best:
-                    self.click(pos, "helper_list", f"Join {want['title']} by {want['owner']}")
-                    return True
-        raise Stop(f"found {want['title']} by {want['owner']} but lost it while scrolling back", True)
+        want = self.helpers[best[0]]
+        self.click(best[1], "helper_list", f"Join {want['title']} by {want['owner']}")
+        return True
 
     @staticmethod
     def _color_profile(img):
