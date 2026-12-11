@@ -48,6 +48,8 @@ SCREENS = [
 
 # Dialogs drawn over another screen; checked before SCREENS.
 OVERLAYS = [
+    # DEFEAT shares Battle Report + Next with VICTORY, so it must be told apart first.
+    ("defeat", "title_defeat", (200, 0, 1520, 300)),
     ("exit_dialog", "title_exit_dialog", (600, 320, 720, 110)),  # after Suspend: "Please choose how to exit."
 ]
 
@@ -490,6 +492,9 @@ class Bot:
         self.click(pos, "select_route", "Suspend")
         return True  # the exit dialog comes next; on_exit_dialog presses End Dive
 
+    def on_defeat(self, img):
+        raise Stop("battle lost (DEFEAT screen)", True)
+
     def on_exit_dialog(self, img):
         """After Suspend: always End Dive (never Suspend Dive or Cancel)."""
         pos = v.find(img, "btn_end_dive", (1100, 700, 350, 120), 0.8)
@@ -669,6 +674,7 @@ class Bot:
             "mid_shop": self.on_mid_shop,
             "helper_list": self.on_helper_list,
             "exit_dialog": self.on_exit_dialog,
+            "defeat": self.on_defeat,
         }
         last_screen, since = None, time.time()
         idle_since = time.time()
