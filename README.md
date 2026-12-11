@@ -31,7 +31,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Select type for Support (after a mid-maze boss) | First type from `config/support_priority.yaml` (Physical, Cute); Leave if none |
 | Mid-maze relic shop ("Choose a Relic to purchase for Ore") | Leave (never buys) |
 | Helper list (Join buttons) | Scrolls the whole list; Joins the best match from `config/helper_priority.yaml` (True Childhood Friend, LR, by Shiibi); Leave if none |
-| Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first), then OK |
+| Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first); if none, in place of the same character on the team (matched by colours; stops if unsure). Then OK |
 | Pop-ups | Clicks "Close" |
 
 Loading screens (the "ZG" logo) are waited out. If another window covers the game, the bot pauses

@@ -67,6 +67,7 @@ HELPER_MAX_PAGES = 20
 
 # "Select Helper" formation screen (after Join)
 FORMATION_REGION = (100, 575, 870, 290)     # the 6 slots, front row then back row
+FORMATION_SLOTS = [(108, 580), (396, 580), (684, 580), (108, 724), (396, 724), (684, 724)]  # top-left of each
 HELPER_LIST_REGION = (1000, 280, 900, 600)  # unit cards on the right
 SUPPORT_CARD_OFFSET = (47, 52)              # ribbon match centre -> card centre
 
@@ -404,27 +405,74 @@ class Bot:
                     return True
         raise Stop(f"found {want['title']} by {want['owner']} but lost it while scrolling back", True)
 
+    @staticmethod
+    def _color_profile(img):
+        """Hue/saturation histogram of the colourful pixels (mostly hair and eyes)."""
+        hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+        mask = cv2.inRange(hsv, (0, 60, 60), (180, 255, 255))
+        h = cv2.calcHist([hsv], [0, 1], mask, [30, 8], [0, 180, 0, 256])
+        cv2.normalize(h, h, 1, 0, cv2.NORM_L1)
+        return h
+
+    def identical_slot(self, img, support):
+        """The formation slot holding the same character as the SUPPORT unit, judged by
+        colour (different card art of one character keeps hair/eye colours). None if unsure."""
+        cx, cy = support[0] + SUPPORT_CARD_OFFSET[0], support[1] + SUPPORT_CARD_OFFSET[1]
+        target = self._color_profile(img[cy - 75:cy + 20, cx - 45:cx + 60])
+        scores = []
+        for x, y in FORMATION_SLOTS:
+            box = (x, y, 280, 135)
+            if v.find(img, "slot_locked", box, 0.8) or v.find(img, "slot_empty_plus", box, 0.85):
+                continue
+            prof = self._color_profile(img[y + 8:y + 100, x + 60:x + 230])
+            scores.append((cv2.compareHist(target, prof, cv2.HISTCMP_INTERSECT), (x + 140, y + 67)))
+        scores.sort(reverse=True)
+        log.info("identical-character scores: %s", [round(s, 2) for s, _ in scores])
+        if not scores or scores[0][0] < 0.4:
+            return None
+        if len(scores) > 1 and scores[0][0] < 3 * scores[1][0]:
+            return None  # two slots look alike: don't guess
+        return scores[0][1]
+
+    def place_support(self, slot, support, label):
+        """Click a formation slot, then the SUPPORT unit. True if that slot changed."""
+        box = (slot[0] - 140, slot[1] - 67, 280, 135)
+        before = v.crop(self.last_img, box).astype(np.int16)
+        self.click(slot, "select_helper", label)
+        card = (support[0] + SUPPORT_CARD_OFFSET[0], support[1] + SUPPORT_CARD_OFFSET[1])
+        self.click(card, "select_helper", "SUPPORT unit")
+        after = v.crop(self.look(), box).astype(np.int16)
+        return np.abs(after - before).mean() > 8
+
     def on_select_helper(self, img):
-        """Place the rented SUPPORT unit into an empty formation slot, then OK."""
+        """Put the rented SUPPORT unit in an empty slot; if there's none, in place of the
+        same character on the team. Then OK."""
         ok = v.find(img, "btn_ok_helper", (1500, 880, 400, 120), 0.8)
         if not ok:
             return False
         if time.time() - self.helper_placed_at < 30:
             self.click(ok, "select_helper", "OK")  # already placed on this visit
             return True
+        self.last_img = img
         support = v.find(img, "support_ribbon", HELPER_LIST_REGION, 0.8)
         if not support:
             raise Stop("Select Helper: no SUPPORT unit in the list", True)
         empties = v.find_all(img, "slot_empty_plus", FORMATION_REGION, 0.85)
-        if not empties:
-            raise Stop("Select Helper: no empty slot — replacing the identical character "
-                       "needs an example screen first", True)
-        slot = min(empties, key=lambda p: (p[1], p[0]))  # front row first, then leftmost
-        self.click(slot, "select_helper", "empty slot")
-        card = (support[0] + SUPPORT_CARD_OFFSET[0], support[1] + SUPPORT_CARD_OFFSET[1])
-        self.click(card, "select_helper", "SUPPORT unit")
-        after = v.find_all(self.look(), "slot_empty_plus", FORMATION_REGION, 0.85)
-        if len(after) != len(empties) - 1:
+        placed = False
+        if empties:
+            slot = min(empties, key=lambda p: (p[1], p[0]))  # front row first, then leftmost
+            placed = self.place_support(slot, support, "empty slot")
+            if not placed:
+                log.info("the support unit didn't go into the empty slot — "
+                         "trying the slot with the same character")
+                img = self.look()
+        if not placed:
+            same = self.identical_slot(img, support)
+            if not same:
+                raise Stop("Select Helper: no empty slot and no clear match for the same "
+                           "character on the team", True)
+            placed = self.place_support(same, support, "slot with the same character")
+        if not placed:
             raise Stop("Select Helper: the support unit didn't land in the slot", True)
         self.helper_placed_at = time.time()
         self.click(ok, "select_helper", "OK")
