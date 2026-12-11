@@ -61,6 +61,11 @@ SPEED_BTN = (1553, 93)
 RELIC_TITLES = [(290, 200, 440, 45), (792, 200, 440, 45), (1293, 200, 440, 45)]
 RELIC_CLICK = [(460, 340), (963, 340), (1465, 340)]
 
+# Route map: the ▼SELECT▼ marker sits above the column of nodes you can choose now
+ROUTE_MAP_REGION = (100, 80, 1220, 720)
+ROUTE_PANEL_REGION = (1350, 130, 480, 80)   # title of the info panel for the highlighted node
+ROUTE_COLUMN_HALF_WIDTH = 150
+
 # Shop
 ORE_REGION = (1660, 55, 170, 50)
 MENU = {"daily": (115, 322), "type_gear": (115, 441), "mining": (115, 560), "artifacts": (115, 679)}
@@ -227,12 +232,35 @@ class Bot:
                 return True
         raise Stop(f"no relic from the priority list offered ({raw}) — add them to config/relic_priority.yaml", True)
 
+    def risky_choice(self, img):
+        """If a RISKY_BATTLE node is selectable but not the selected one, return where to
+        click it; None if the selected node is already risky or there's no risky option."""
+        if v.find(img, "panel_risky_battle", ROUTE_PANEL_REGION, 0.8):
+            return None  # the highlighted node is already a risky battle
+        marker = v.find(img, "route_select_marker", ROUTE_MAP_REGION, 0.8)
+        if not marker:
+            return None
+        for tag in v.find_all(img, "tag_risky_battle", ROUTE_MAP_REGION, 0.85):
+            # The tag sits on the node's top edge; the node's centre is ~100 px below it.
+            if abs(tag[0] - marker[0]) < ROUTE_COLUMN_HALF_WIDTH:
+                return (tag[0], tag[1] + 100)
+        return None
+
     def on_select_route(self, img):
         pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
-        if pos:
-            self.click(pos, "select_route", "Select Route")
-            return True
-        return False
+        if not pos:
+            return False
+        risky = self.risky_choice(img)
+        if risky:
+            self.click(risky, "select_route", "risky battle node")
+            img = self.look()
+            if not v.find(img, "panel_risky_battle", ROUTE_PANEL_REGION, 0.8):
+                raise Stop("clicked a risky battle node but it didn't get selected", True)
+            log.info("risky battle selected")
+        elif v.find(img, "panel_risky_battle", ROUTE_PANEL_REGION, 0.8):
+            log.info("highlighted node is already a risky battle")
+        self.click(pos, "select_route", "Select Route")
+        return True
 
     def on_search_results(self, img):
         pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)

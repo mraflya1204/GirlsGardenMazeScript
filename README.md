@@ -26,7 +26,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Battle | Speed to x3; Skip when unlocked, otherwise wait |
 | Victory / Search Results | Next |
 | Select Relic | First relic from `config/relic_priority.yaml` |
-| Select Route | Select Route (the game's default branch) |
+| Select Route | Prefers a RISKY_BATTLE node in the selectable column over a normal one; otherwise the game's default. Then Select Route |
 | Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
 | Pop-ups | Clicks "Close" |
 

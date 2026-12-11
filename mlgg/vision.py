@@ -47,6 +47,25 @@ def match(img, name, region=None):
     return float(score), (ox + loc[0] + tw // 2, oy + loc[1] + th // 2)
 
 
+def find_all(img, name, region=None, threshold=0.85):
+    """Every place a template appears (centres), strongest first, without near-duplicates."""
+    tpl = template(name)
+    ox, oy = (region[0], region[1]) if region else (0, 0)
+    hay = crop(img, region) if region else img
+    if hay.shape[0] < tpl.shape[0] or hay.shape[1] < tpl.shape[1]:
+        return []
+    res = cv2.matchTemplate(hay, tpl, cv2.TM_CCOEFF_NORMED)
+    th, tw = tpl.shape[:2]
+    ys, xs = np.where(res >= threshold)
+    hits = sorted(zip(res[ys, xs], xs, ys), reverse=True)
+    out = []
+    for _, x, y in hits:
+        c = (ox + int(x) + tw // 2, oy + int(y) + th // 2)
+        if all(abs(c[0] - p[0]) > tw // 2 or abs(c[1] - p[1]) > th // 2 for p in out):
+            out.append(c)
+    return out
+
+
 def mean_bgr(img, region):
     return crop(img, region).reshape(-1, 3).mean(0)
 
