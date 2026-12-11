@@ -595,13 +595,15 @@ class Bot:
             if tab:
                 self.open_type_tab(*tab)
             for i in range(n_slots):
-                for _ in range(30):  # a gear can need many presses to go Lv0 -> Lv10
+                for _ in range(30):  # a gear can need many presses (max is Lv10 or Lv20)
                     img = self.shop_look()
                     ore = self.ore(img)
                     if ore == 0:
                         return False
                     b, g, r = v.mean_bgr(img, slot_btn_region(i))
                     if r < 80 and g > 130 and b > 130:  # teal "Not enough materials"
+                        break
+                    if r > 200 and g < 160 and b < 100:  # orange "LvMAX"
                         break
                     lv = re.search(r"(\d+)\s*/\s*(\d+)", v.ocr(img, slot_lv_region(i), invert=True,
                                                              whitelist="Lv0123456789/"))
