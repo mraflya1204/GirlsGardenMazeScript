@@ -12,14 +12,59 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
+from tkinter import font as tkfont
 from tkinter import ttk
-from tkinter.scrolledtext import ScrolledText
 
 ROOT = Path(__file__).resolve().parent.parent
 STOP_FILE = ROOT / "STOP"
 UNKNOWN_DIR = ROOT / "unknown"
 STOP_GRACE = 15        # seconds to wait for a clean stop before killing the bot
 MAX_LINES = 5000       # older log lines are dropped from the window (logs/bot.log keeps all)
+
+
+# Midnight blue palette
+BG = "#0a1120"
+SURFACE = "#101b30"
+SURFACE_HI = "#16243f"
+BORDER = "#1e2c4a"
+TEXT = "#e4eaf6"
+MUTED = "#7d8bab"
+FAINT = "#4a5878"
+ACCENT = "#4f8cff"
+ACCENT_HI = "#6c9fff"
+GREEN = "#3ecf8e"
+RED = "#ff5c7a"
+AMBER = "#f5b84a"
+
+
+def pick_font(root, *families):
+    available = set(tkfont.families(root))
+    return next((f for f in families if f in available), "TkDefaultFont")
+
+
+class FlatButton(tk.Label):
+    """A flat, colour-filled (or outlined) button with hover and disabled states."""
+
+    def __init__(self, parent, text, command, fill, fg, hover, outline=None, font=None):
+        super().__init__(parent, text=text, bg=fill, fg=fg, font=font, padx=18, pady=7,
+                         cursor="hand2", highlightthickness=1,
+                         highlightbackground=outline or fill, highlightcolor=outline or fill)
+        self.command, self.fill, self.fg, self.hover = command, fill, fg, hover
+        self.outline = outline or fill
+        self.enabled = True
+        self.bind("<Enter>", lambda _: self.enabled and self.config(bg=self.hover))
+        self.bind("<Leave>", lambda _: self.config(bg=self.fill if self.enabled else self.dim_fill()))
+        self.bind("<Button-1>", lambda _: self.enabled and self.command())
+
+    def dim_fill(self):
+        return BG if self.fill == BG else SURFACE_HI
+
+    def set_enabled(self, on):
+        self.enabled = on
+        self.config(fg=self.fg if on else FAINT, cursor="hand2" if on else "arrow",
+                    bg=self.fill if on else self.dim_fill(),
+                    highlightbackground=self.outline if on else BORDER,
+                    highlightcolor=self.outline if on else BORDER)
 
 
 class App:
@@ -30,45 +75,112 @@ class App:
         self.stop_asked_at = None
         self.ore_total = 0
 
-        root.title("MLGG Maze Dive bot")
-        root.geometry("760x460")
-        root.minsize(520, 300)
+        sans = pick_font(root, "Noto Sans", "Cantarell", "DejaVu Sans")
+        mono = pick_font(root, "Noto Sans Mono", "DejaVu Sans Mono")
+        f_title = (sans, 15, "bold")
+        f_small = (sans, 8, "bold")
+        f_body = (sans, 10)
+        f_value = (sans, 16, "bold")
+        f_btn = (sans, 10, "bold")
+
+        root.title("MLGG · Maze Dive")
+        root.geometry("780x520")
+        root.minsize(560, 360)
+        root.configure(bg=BG)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        top = ttk.Frame(root, padding=(8, 8, 8, 4))
-        top.pack(fill="x")
-        self.start_btn = ttk.Button(top, text="▶ Start", command=self.start)
-        self.start_btn.pack(side="left")
-        self.stop_btn = ttk.Button(top, text="■ Stop", command=self.stop, state="disabled")
-        self.stop_btn.pack(side="left", padx=(6, 0))
-        self.dry = tk.BooleanVar(value=False)
-        ttk.Checkbutton(top, text="Dry run (never clicks)", variable=self.dry).pack(side="left", padx=12)
-        ttk.Button(top, text="Screenshots folder", command=self.open_unknown).pack(side="right")
+        # Header: title + status pill
+        header = tk.Frame(root, bg=BG)
+        header.pack(fill="x", padx=20, pady=(18, 12))
+        tk.Label(header, text="Maze Dive", font=f_title, bg=BG, fg=TEXT).pack(side="left")
+        tk.Label(header, text="  Muv-Luv Girls Garden X", font=f_body, bg=BG, fg=MUTED).pack(
+            side="left", pady=(4, 0))
+        self.pill = tk.Label(header, text="●  Stopped", font=f_btn, bg=SURFACE_HI, fg=MUTED,
+                             padx=12, pady=4)
+        self.pill.pack(side="right")
 
-        info = ttk.Frame(root, padding=(8, 0, 8, 4))
-        info.pack(fill="x")
-        self.state = tk.StringVar(value="Stopped")
-        self.screen = tk.StringVar(value="–")
-        self.runs = tk.StringVar(value="0")
-        self.ore = tk.StringVar(value="0")
-        for label, var, width in (("Status", self.state, 10), ("Screen", self.screen, 14),
-                                  ("Runs", self.runs, 4), ("Ore earned", self.ore, 7)):
-            ttk.Label(info, text=label + ":").pack(side="left")
-            ttk.Label(info, textvariable=var, width=width, font=("TkDefaultFont", 10, "bold")).pack(
-                side="left", padx=(3, 12))
+        # Stat cards
+        cards = tk.Frame(root, bg=BG)
+        cards.pack(fill="x", padx=20)
+        self.screen, self.runs, self.ore = tk.StringVar(value="–"), tk.StringVar(value="0"), tk.StringVar(value="0")
+        for i, (label, var) in enumerate((("SCREEN", self.screen), ("RUNS", self.runs),
+                                          ("ORE EARNED", self.ore))):
+            card = tk.Frame(cards, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER)
+            card.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 10, 0))
+            cards.columnconfigure(i, weight=2 if i == 0 else 1, uniform="cards")
+            tk.Label(card, text=label, font=f_small, bg=SURFACE, fg=MUTED).pack(anchor="w", padx=14, pady=(10, 0))
+            tk.Label(card, textvariable=var, font=f_value, bg=SURFACE, fg=TEXT).pack(anchor="w", padx=14, pady=(0, 10))
 
+        # Stop reason (shown only when the bot stopped for a reason)
         self.reason = tk.StringVar(value="")
-        ttk.Label(root, textvariable=self.reason, foreground="#b00020", padding=(8, 0, 8, 4),
-                  wraplength=740).pack(fill="x")
+        self.reason_lbl = tk.Label(root, textvariable=self.reason, font=f_body, bg=BG, fg=RED,
+                                   anchor="w", justify="left", wraplength=740)
 
-        self.log = ScrolledText(root, height=18, wrap="word", font=("monospace", 9), state="disabled")
-        self.log.pack(fill="both", expand=True, padx=8, pady=(0, 8))
-        self.log.tag_config("screen", foreground="#1a5fb4")
-        self.log.tag_config("stop", foreground="#b00020", font=("monospace", 9, "bold"))
-        self.log.tag_config("run", foreground="#26a269", font=("monospace", 9, "bold"))
-        self.log.tag_config("gui", foreground="#777777")
+        # Controls (packed before the log so they always keep their space)
+        bar = tk.Frame(root, bg=BG)
+        bar.pack(side="bottom", fill="x", padx=20, pady=14)
+        self.start_btn = FlatButton(bar, "▶  Start", self.start, ACCENT, "#ffffff", ACCENT_HI, font=f_btn)
+        self.start_btn.pack(side="left")
+        self.stop_btn = FlatButton(bar, "■  Stop", self.stop, BG, RED, SURFACE_HI, outline=RED, font=f_btn)
+        self.stop_btn.pack(side="left", padx=(10, 0))
+        self.stop_btn.set_enabled(False)
+        self.dry = tk.BooleanVar(value=False)
+        self.dry_lbl = tk.Label(bar, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=14)
+        self.dry_lbl.pack(side="left", padx=(8, 0))
+        self.dry_lbl.bind("<Button-1>", lambda _: self.toggle_dry())
+        self.dry.trace_add("write", lambda *_: self.draw_dry())
+        self.draw_dry()
+        link = tk.Label(bar, text="Screenshots ↗", font=f_body, bg=BG, fg=MUTED, cursor="hand2")
+        link.pack(side="right")
+        link.bind("<Button-1>", lambda _: self.open_unknown())
+        link.bind("<Enter>", lambda _: link.config(fg=TEXT))
+        link.bind("<Leave>", lambda _: link.config(fg=MUTED))
+
+        # Log panel
+        self.log_frame = tk.Frame(root, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER)
+        self.log_frame.pack(fill="both", expand=True, padx=20, pady=(12, 0))
+        style = ttk.Style(root)
+        style.theme_use("clam")
+        style.configure("Dark.Vertical.TScrollbar", background=SURFACE_HI, troughcolor=SURFACE,
+                        bordercolor=SURFACE, arrowcolor=MUTED, lightcolor=SURFACE_HI, darkcolor=SURFACE_HI,
+                        gripcount=0, arrowsize=10)
+        style.map("Dark.Vertical.TScrollbar", background=[("active", BORDER)])
+        scroll = ttk.Scrollbar(self.log_frame, style="Dark.Vertical.TScrollbar")
+        scroll.pack(side="right", fill="y")
+        self.log = tk.Text(self.log_frame, wrap="word", font=(mono, 9), bg=SURFACE, fg=TEXT,
+                           insertbackground=TEXT, selectbackground=ACCENT, relief="flat",
+                           borderwidth=0, highlightthickness=0, padx=14, pady=10, state="disabled",
+                           yscrollcommand=scroll.set, spacing1=2)
+        self.log.pack(side="left", fill="both", expand=True)
+        scroll.config(command=self.log.yview)
+        self.log.tag_config("time", foreground=FAINT)
+        self.log.tag_config("screen", foreground=ACCENT_HI)
+        self.log.tag_config("stop", foreground=RED)
+        self.log.tag_config("run", foreground=GREEN)
+        self.log.tag_config("gui", foreground=MUTED)
 
         self.root.after(100, self.pump)
+
+    def toggle_dry(self):
+        if not (self.proc and self.proc.poll() is None):
+            self.dry.set(not self.dry.get())
+
+    def draw_dry(self):
+        on = self.dry.get()
+        self.dry_lbl.config(text=("◉" if on else "○") + "  Dry run", fg=AMBER if on else MUTED)
+
+    def set_state(self, text, colour):
+        self.pill.config(text="●  " + text, fg=colour)
+
+    def set_reason(self, text):
+        self.reason.set(text)
+        # A stop you asked for isn't an error: grey; anything else: red.
+        asked = any(k in text for k in ("stop requested", "key pressed", "Ctrl+C"))
+        self.reason_lbl.config(fg=MUTED if asked else RED)
+        if text:
+            self.reason_lbl.pack(fill="x", padx=20, pady=(10, 0), before=self.log_frame)
+        else:
+            self.reason_lbl.pack_forget()
 
     # ------------------------------------------------------------------ bot process
     def start(self):
@@ -81,10 +193,13 @@ class App:
         threading.Thread(target=self.read_output, args=(self.proc,), daemon=True).start()
         self.stop_asked_at = None
         self.ore_total = 0
-        self.runs.set("0"); self.ore.set("0"); self.screen.set("–"); self.reason.set("")
-        self.state.set("Dry run" if self.dry.get() else "Running")
-        self.start_btn.config(state="disabled")
-        self.stop_btn.config(state="normal")
+        self.runs.set("0"); self.ore.set("0"); self.screen.set("–"); self.set_reason("")
+        if self.dry.get():
+            self.set_state("Dry run", AMBER)
+        else:
+            self.set_state("Running", GREEN)
+        self.start_btn.set_enabled(False)
+        self.stop_btn.set_enabled(True)
         self.add(f"--- started{' (dry run)' if self.dry.get() else ''} ---", "gui")
 
     def read_output(self, proc):
@@ -98,8 +213,8 @@ class App:
             return
         STOP_FILE.touch()  # the bot checks for this file and stops cleanly
         self.stop_asked_at = time.time()
-        self.state.set("Stopping…")
-        self.stop_btn.config(state="disabled")
+        self.set_state("Stopping…", AMBER)
+        self.stop_btn.set_enabled(False)
         self.add("--- stop requested ---", "gui")
 
     def open_unknown(self):
@@ -145,24 +260,30 @@ class App:
             self.runs.set(m.group(1))
             self.ore_total += int(m.group(2)); self.ore.set(str(self.ore_total)); tag = "run"
         if "STOPPED:" in line or "Traceback" in line or "Error" in line:
-            tag = "stop"
+            asked = any(k in line for k in ("stop requested", "key pressed", "Ctrl+C"))
+            tag = "gui" if asked else "stop"
             if "STOPPED:" in line:
-                self.reason.set(line.split("STOPPED:", 1)[1].strip())
+                self.set_reason(line.split("STOPPED:", 1)[1].strip())
         self.add(line, tag)
 
     def finished(self):
         code = self.proc.returncode if self.proc else None
         self.add(f"--- bot exited (code {code}) ---", "gui")
-        self.state.set("Stopped")
+        self.set_state("Stopped", MUTED)
         self.screen.set("–")
-        self.start_btn.config(state="normal")
-        self.stop_btn.config(state="disabled")
+        self.start_btn.set_enabled(True)
+        self.stop_btn.set_enabled(False)
         self.stop_asked_at = None
 
     def add(self, line, tag=None):
         at_bottom = self.log.yview()[1] > 0.999
         self.log.config(state="normal")
-        self.log.insert("end", line + "\n", tag or ())
+        m = re.match(r"(\d\d:\d\d:\d\d)  (.*)", line)
+        if m:  # dim the timestamp, colour the message
+            self.log.insert("end", m.group(1) + "  ", "time")
+            self.log.insert("end", m.group(2) + "\n", tag or ())
+        else:
+            self.log.insert("end", line + "\n", tag or ())
         excess = int(self.log.index("end-1c").split(".")[0]) - MAX_LINES
         if excess > 0:
             self.log.delete("1.0", f"{excess + 1}.0")
