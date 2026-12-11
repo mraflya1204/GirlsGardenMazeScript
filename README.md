@@ -60,6 +60,7 @@ screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 
 ## Files
 
+- `tests/regression.py`: replays every screenshot in `reference/` offline and prints what the bot would do; compare its output before and after a change
 - `config/settings.yaml`: timings and timeouts
 - `config/relic_priority.yaml`: relic order (edit freely)
 - `config/support_priority.yaml`: support type order (edit freely)
