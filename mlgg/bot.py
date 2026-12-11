@@ -44,6 +44,11 @@ SCREENS = [
     ("mid_shop", "title_mid_shop", (60, 640, 480, 150)),  # "Choose a Relic to purchase for Ore"
 ]
 
+# Dialogs drawn over another screen; checked before SCREENS.
+OVERLAYS = [
+    ("exit_dialog", "title_exit_dialog", (600, 320, 720, 110)),  # after Suspend: "Please choose how to exit."
+]
+
 # "Select type for Support" cards (after a boss battle that isn't the last)
 SUPPORT_TITLES = [(700, 386, 240, 36), (1070, 386, 240, 36), (1440, 386, 240, 36)]
 SUPPORT_CLICK = [(810, 540), (1180, 540), (1550, 540)]
@@ -193,6 +198,10 @@ class Bot:
         self.wait(self.s["after_click_wait"])
 
     def identify(self, img):
+        # Dialogs first: the screen dimmed behind them still matches its own title.
+        for name, tpl, region in OVERLAYS:
+            if v.match(img, tpl, region)[0] >= 0.8:
+                return name
         best, best_score = None, 0.0
         for name, tpl, region in SCREENS:
             score, _ = v.match(img, tpl, region)
@@ -343,17 +352,15 @@ class Bot:
             raise Stop(f"only {count} characters left but the Suspend button wasn't found", True)
         log.info("only %d characters left (need %d) — suspending the run", count, MIN_PARTY)
         self.click(pos, "select_route", "Suspend")
-        # A confirmation may follow; accept it with OK (only right after Suspend).
-        for _ in range(3):
-            img = self.look()
-            if self.identify(img) not in (None, "select_route"):
-                break
-            ok = v.find_word(img, "ok", min_ratio=1.0)
-            if ok:
-                self.click(ok, "popup", '"OK" (confirm Suspend)')
-                break
-            self.wait(1.0)
-        return True
+        return True  # the exit dialog comes next; on_exit_dialog presses End Dive
+
+    def on_exit_dialog(self, img):
+        """After Suspend: always End Dive (never Suspend Dive or Cancel)."""
+        pos = v.find(img, "btn_end_dive", (1100, 700, 350, 120), 0.8)
+        if pos:
+            self.click(pos, "exit_dialog", "End Dive")
+            return True
+        return False
 
     def on_select_route(self, img):
         pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
@@ -524,6 +531,7 @@ class Bot:
             "support_select": self.on_support_select,
             "select_helper": self.on_select_helper,
             "mid_shop": self.on_mid_shop,
+            "exit_dialog": self.on_exit_dialog,
         }
         last_screen, since = None, time.time()
         idle_since = time.time()
