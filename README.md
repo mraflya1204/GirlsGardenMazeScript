@@ -26,7 +26,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Battle | Speed to x3; Skip when unlocked, otherwise wait |
 | Victory / Search Results | Next |
 | Select Relic | First relic from `config/relic_priority.yaml` |
-| Select Route | In the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
+| Select Route | If fewer than 5 characters are left of Info: Suspend (and OK to confirm). Otherwise, in the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
 | Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
 | Select type for Support (after a mid-maze boss) | First type from `config/support_priority.yaml` (Physical, Cute); Leave if none |
 | Mid-maze relic shop ("Choose a Relic to purchase for Ore") | Leave (never buys) |

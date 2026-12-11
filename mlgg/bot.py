@@ -73,6 +73,10 @@ SPEED_BTN = (1553, 93)
 RELIC_TITLES = [(290, 200, 440, 45), (792, 200, 440, 45), (1293, 200, 440, 45)]
 RELIC_CLICK = [(460, 340), (963, 340), (1465, 340)]
 
+# Party check on the route screen: fewer characters than this left of Info -> Suspend
+CHARA_BAR_REGION = (430, 880, 760, 110)
+MIN_PARTY = 5
+
 # Route map: the ▼SELECT▼ marker sits above the column of nodes you can choose now
 ROUTE_MAP_REGION = (100, 80, 1220, 720)
 ROUTE_PANEL_REGION = (1350, 130, 480, 80)   # title of the info panel for the highlighted node
@@ -329,10 +333,39 @@ class Bot:
         self.click(ok, "select_helper", "OK")
         return True
 
+    def party_size(self, img):
+        """Characters shown in the CHARA bar, left of the Info button (counts their EX labels)."""
+        return len(v.find_all(img, "chara_ex_label", CHARA_BAR_REGION, 0.8))
+
+    def suspend_run(self, img, count):
+        pos = v.find(img, "btn_suspend", (1300, 850, 280, 130), 0.8)
+        if not pos:
+            raise Stop(f"only {count} characters left but the Suspend button wasn't found", True)
+        log.info("only %d characters left (need %d) — suspending the run", count, MIN_PARTY)
+        self.click(pos, "select_route", "Suspend")
+        # A confirmation may follow; accept it with OK (only right after Suspend).
+        for _ in range(3):
+            img = self.look()
+            if self.identify(img) not in (None, "select_route"):
+                break
+            ok = v.find_word(img, "ok", min_ratio=1.0)
+            if ok:
+                self.click(ok, "popup", '"OK" (confirm Suspend)')
+                break
+            self.wait(1.0)
+        return True
+
     def on_select_route(self, img):
         pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
         if not pos:
             return False
+        count = self.party_size(img)
+        if count < MIN_PARTY:
+            self.wait(1.0)  # re-check on a fresh frame so a passing animation can't trigger it
+            img = self.look()
+            count = self.party_size(img)
+            if count < MIN_PARTY:
+                return self.suspend_run(img, count)
         choice = self.route_choice(img)
         if choice:
             where, kind = choice
