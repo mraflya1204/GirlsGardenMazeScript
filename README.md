@@ -25,7 +25,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Quest Preparation | Explore |
 | Battle | Speed to x3; Skip when unlocked, otherwise wait |
 | Victory / Defeat / Search Results | Next |
-| Select Relic | First relic from `config/relic_priority.yaml` |
+| Select Relic | First relic from `config/relic_priority.yaml`; the middle card if none of them is offered |
 | Select Route | If fewer than 5 characters are left of Info: Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
 | Shop (Tune-up) | Multiplier set to MAX on each tab first; menus and tabs in the order of `config/shop_priority.yaml` (now Artifacts → Type Gear, each EN → Agile → Physical, then Mining) → Done (Daily is skipped); straight to Done when Ore is 0. If every item is maxed, the next Maze Dive screen raises the Start Area by 10 |
 | Select type for Support (after a mid-maze boss) | First type from `config/support_priority.yaml` (Physical, Cute); Leave if none |
@@ -42,6 +42,7 @@ it keeps looking for it for a minute. After pressing Done in the shop it confirm
 It never clicks the top bar (premium currency "+", home, mail, menu) or the bottom bar (Shop, Recruit).
 
 If the game hangs on the empty cave background (server reset), it just stops, without a screenshot.
+A "…Refreshed" notice (e.g. Daily Exchange Refreshed) over any screen is closed with its Close/OK button.
 When it meets something it doesn't know (a new pop-up, relics that aren't in the list) it stops and saves a
 screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 

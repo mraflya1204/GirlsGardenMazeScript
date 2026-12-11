@@ -103,19 +103,81 @@ def ocr_int(img, region, invert=False):
     return int(digits) if digits else None
 
 
-def find_word(img, word, min_ratio=0.8):
-    """Find a word anywhere on screen with OCR. Returns its centre or None."""
+def words_on_screen(img):
+    """Every word OCR finds on the whole screen, as (lowercase letters, centre)."""
     data = pytesseract.image_to_data(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), config="--psm 11",
                                      output_type=pytesseract.Output.DICT)
-    best, pos = 0.0, None
+    out = []
     for i, txt in enumerate(data["text"]):
         t = re.sub(r"[^a-z]", "", txt.lower())
-        if not t:
-            continue
+        if t:
+            out.append((t, (data["left"][i] + data["width"][i] // 2,
+                            data["top"][i] + data["height"][i] // 2)))
+    return out
+
+
+def words_in_area(img, region):
+    """Like words_on_screen, for one area, read enlarged with button borders erased first
+    (Tesseract skips text that sits inside a box)."""
+    c = crop(img, region)
+    g = cv2.cvtColor(c, cv2.COLOR_BGR2GRAY)
+    edges = cv2.Canny(g, 40, 120)
+    lines = (cv2.morphologyEx(edges, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (60, 1)))
+             | cv2.morphologyEx(edges, cv2.MORPH_OPEN, cv2.getStructuringElement(cv2.MORPH_RECT, (1, 40))))
+    c = cv2.inpaint(c, cv2.dilate(lines, np.ones((7, 7), np.uint8)), 5, cv2.INPAINT_TELEA)
+    g = cv2.resize(cv2.cvtColor(c, cv2.COLOR_BGR2GRAY), None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    data = pytesseract.image_to_data(g, config="--psm 11", output_type=pytesseract.Output.DICT)
+    out = []
+    for i, txt in enumerate(data["text"]):
+        t = re.sub(r"[^a-z]", "", txt.lower())
+        if t:
+            out.append((t, (region[0] + (data["left"][i] + data["width"][i] // 2) // 2,
+                            region[1] + (data["top"][i] + data["height"][i] // 2) // 2)))
+    return out
+
+
+def button_words(img, region):
+    """Find button-shaped boxes in an area and read each one on its own (tight crops read
+    reliably, whatever the button colour). Returns (lowercase text, centre) per button."""
+    c = crop(img, region)
+    edges = cv2.Canny(cv2.cvtColor(c, cv2.COLOR_BGR2GRAY), 40, 120)
+    edges = cv2.dilate(edges, np.ones((3, 3), np.uint8))
+    contours, _ = cv2.findContours(edges, cv2.RETR_LIST, cv2.CHAIN_APPROX_SIMPLE)
+    boxes = []
+    for cnt in contours:
+        x, y, w, h = cv2.boundingRect(cnt)
+        if 120 <= w <= 600 and 45 <= h <= 150 and w > 1.5 * h:
+            if not any(abs(x - bx) < 15 and abs(y - by) < 15 for bx, by, _, _ in boxes):
+                boxes.append((x, y, w, h))
+    out = []
+    for x, y, w, h in boxes:
+        inner = c[y + 8:y + h - 8, x + 10:x + w - 10]
+        g = cv2.cvtColor(inner, cv2.COLOR_BGR2GRAY)
+        _, th = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        if (th == 0).mean() < 0.5:  # mostly light: text is dark already
+            pass
+        else:
+            th = 255 - th                # light text on a coloured button -> dark on white
+        th = cv2.copyMakeBorder(th, 20, 20, 20, 20, cv2.BORDER_CONSTANT, value=255)
+        txt = re.sub(r"[^a-z]", "", pytesseract.image_to_string(th, config="--psm 7").lower())
+        if txt:
+            out.append((txt, (region[0] + x + w // 2, region[1] + y + h // 2)))
+    return out
+
+
+def word_matches(words, word, min_ratio=0.8):
+    """Centres of the words similar enough to `word` (1.0 = exact)."""
+    return [pos for t, pos in words
+            if difflib.SequenceMatcher(None, t, word.lower()).ratio() >= min_ratio]
+
+
+def find_word(img, word, min_ratio=0.8):
+    """Find a word anywhere on screen with OCR. Returns its centre or None."""
+    best, pos = 0.0, None
+    for t, p in words_on_screen(img):
         r = difflib.SequenceMatcher(None, t, word.lower()).ratio()
         if r > best:
-            best = r
-            pos = (data["left"][i] + data["width"][i] // 2, data["top"][i] + data["height"][i] // 2)
+            best, pos = r, p
     return pos if best >= min_ratio else None
 
 

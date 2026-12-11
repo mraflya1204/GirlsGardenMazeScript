@@ -11,7 +11,7 @@ import numpy as np
 import yaml
 
 from . import vision as v
-from .game import Game, GameNotFound, StopKey
+from .game import REF_H, Game, GameNotFound, StopKey
 
 ROOT = Path(__file__).resolve().parent.parent
 STOP_FILE = ROOT / "STOP"
@@ -158,6 +158,7 @@ class Bot:
         self.stop_key = None
         self.helper_placed_at = 0.0
         self.raise_area = False   # set when every Tune-up item was maxed
+        self.relic_wait_since = time.time()
         self.not_maxed = False
         self.last_action = (None, 0.0)
         self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS}
@@ -265,6 +266,34 @@ class Bot:
         cv2.imwrite(str(path), self.last_img)
         return path
 
+    def close_notice(self, img):
+        """A notice such as "Daily Exchange Refreshed": press its Close/OK button.
+        Returns True if one was closed."""
+        words = v.words_on_screen(img)
+        notice = v.word_matches(words, "refreshed", 0.8)
+        if not notice:
+            return False
+        nx, ny = notice[0]
+        # The button sits under the message. Read the whole screen first, then each
+        # button-shaped box there, then the area with button borders erased (dark, then light text).
+        area = (200, ny + 15, 1520, min(400, REF_H - ny - 15))
+        found = []
+        sources = (lambda: words, lambda: v.button_words(img, area),
+                   lambda: v.words_in_area(img, area),
+                   lambda: v.words_in_area(255 - img, area))  # white text on a coloured button
+        for get in sources:
+            source = get()
+            found = [p for p in (v.word_matches(source, "close", 0.8) + v.word_matches(source, "ok", 1.0)
+                                 + v.word_matches(source, "confirm", 0.8)) if p[1] > ny]
+            if found:
+                break
+        if not found:
+            raise Stop('a "…Refreshed" notice has no Close/OK button I can find', True)
+        pos = min(found, key=lambda b: abs(b[0] - nx) + (b[1] - ny))
+        log.info('"Refreshed" notice on screen')
+        self.click(pos, "popup", "close the notice")
+        return True
+
     def try_close_popup(self, img):
         pos = v.find_word(img, "close")
         if pos:
@@ -302,6 +331,8 @@ class Bot:
     def on_select_relic(self, img):
         raw = [v.ocr(img, r) for r in RELIC_TITLES]
         if not self._cards_readable(raw):
+            if time.time() - self.relic_wait_since > 8:   # never became readable
+                return self.pick_middle_relic(raw)
             return True  # cards still fading in: wait for them
         log.info("relics offered: %s", raw)
         offered = [v.best_name(text, self.relics)[0] for text in raw]
@@ -310,14 +341,18 @@ class Bot:
                 i = offered.index(wanted)
                 self.click(RELIC_CLICK[i], "select_relic", f'relic "{wanted}"')
                 return True
-        # Readable but nothing listed: make sure with a second look before giving up.
+        # Readable but nothing listed: make sure with a second look.
         self.wait(1.5)
         img = self.look()
         again = [v.ocr(img, r) for r in RELIC_TITLES]
         if not self._cards_readable(again) or any(v.best_name(t, self.relics)[0] for t in again):
             return True  # still changing, or now matches: decide on the next pass
-        raise Stop(f"no relic from the priority list offered ({again}) — add them to "
-                   "config/relic_priority.yaml", True)
+        return self.pick_middle_relic(again)
+
+    def pick_middle_relic(self, raw):
+        log.info("no relic from the priority list (%s) — taking the middle one", raw)
+        self.click(RELIC_CLICK[1], "select_relic", "middle relic")
+        return True
 
     def highlighted_node(self, img):
         """Type of the node the info panel describes: 'risky', 'battle' or 'other'."""
@@ -747,6 +782,7 @@ class Bot:
         last_screen, since = None, time.time()
         idle_since = time.time()
         last_popup_try = 0.0
+        last_notice_check = 0.0
         prev_small, static_since = None, time.time()
         log.info("bot started%s — press %s in the game (or run stop.sh / Ctrl+C) to stop",
                  " (dry run)" if self.dry else "", key)
@@ -759,6 +795,8 @@ class Bot:
                     log.info("screen: %s", screen or "unknown")
                     if screen == "battle":
                         self.speed_clicks = 0
+                    if screen == "select_relic":
+                        self.relic_wait_since = now
                     last_screen, since, idle_since = screen, now, now
 
                 # Is the picture still moving (loading animation, transition)? Compare a
@@ -767,6 +805,15 @@ class Bot:
                 if prev_small is None or np.abs(small - prev_small).mean() > 2.0:
                     static_since = now
                 prev_small = small
+
+                # A notice ("Daily Exchange Refreshed") can sit over any screen and swallow the
+                # clicks meant for it: when a screen lingers, look for one every 5 s.
+                if (screen != "shop" and now - since > 5 and now - last_notice_check > 5
+                        and not self.dry):
+                    last_notice_check = now
+                    if self.close_notice(img):
+                        since = idle_since = time.time()
+                        continue
 
                 if screen is None:
                     if now - last_popup_try > 3 and now - since > 2:
