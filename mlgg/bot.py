@@ -114,6 +114,8 @@ TYPE_TABS = [("Physical", 412, "gear_tab_physical_active"),
              ("Agile", 838, "gear_tab_agile_active")]
 DAILY_TABS = [("Skill Report I", 412), ("Skill Report II", 625), ("Disk", 838), ("Unit", 1052)]
 TAB_Y = 173
+MULTIPLIER_VALUE = (1665, 157, 100, 40)   # "x1" / "x10" / "MAX"
+MULTIPLIER_BTN = (1793, 176)              # the cycle button right of the value
 SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
 LIMIT_REGION = (310, 815, 330, 40)
 FINAL_TOTAL_REGION = (960, 490, 190, 85)
@@ -587,6 +589,27 @@ class Bot:
                 return
         raise Stop(f"could not switch to the {name} tab", True)
 
+    def multiplier(self, img):
+        """'1', '10', 'MAX' or None (unreadable / not shown)."""
+        txt = v.ocr(img, MULTIPLIER_VALUE).upper()
+        if "MA" in txt or "AX" in txt:
+            return "MAX"
+        digits = re.sub(r"[^0-9]", "", txt)
+        return digits or None
+
+    def multiplier_max(self):
+        """Cycle the Multiplier (x1 -> x10 -> MAX) until it reads MAX."""
+        for _ in range(4):
+            img = self.shop_look()
+            m = self.multiplier(img)
+            if m == "MAX":
+                return
+            if m is None:
+                log.info("Multiplier not readable (%r) — leaving it", v.ocr(img, MULTIPLIER_VALUE))
+                return
+            self.click(MULTIPLIER_BTN, "shop", f"Multiplier (x{m})")
+        log.info("Multiplier didn't reach MAX after 4 presses — leaving it")
+
     def upgrade_menu(self, key, n_slots, tabs=True):
         """Type Gear / Artifacts / Mining: press Use or level-up on each item in order.
         Returns False once the Ore is gone."""
@@ -594,6 +617,7 @@ class Bot:
         for tab in (TYPE_TABS if tabs else [None]):
             if tab:
                 self.open_type_tab(*tab)
+            self.multiplier_max()
             for i in range(n_slots):
                 for _ in range(30):  # a gear can need many presses (max is Lv10 or Lv20)
                     img = self.shop_look()
@@ -621,6 +645,7 @@ class Bot:
         self.open_menu("daily")
         for name, x in DAILY_TABS:
             self.click((x, TAB_Y), "shop", f"daily tab {name}")
+            self.multiplier_max()
             for i in range(6):
                 for _ in range(8):
                     img = self.shop_look()
