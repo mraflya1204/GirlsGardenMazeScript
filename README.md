@@ -41,6 +41,7 @@ it keeps looking for it for a minute. After pressing Done in the shop it confirm
 
 It never clicks the top bar (premium currency "+", home, mail, menu) or the bottom bar (Shop, Recruit).
 
+If the game hangs on the empty cave background (server reset), it just stops, without a screenshot.
 When it meets something it doesn't know (a new pop-up, relics that aren't in the list) it stops and saves a
 screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 

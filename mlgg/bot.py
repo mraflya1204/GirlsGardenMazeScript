@@ -247,6 +247,14 @@ class Bot:
                 best, best_score = name, score
         return best if best_score >= 0.8 else None
 
+    @staticmethod
+    def is_server_reset_hang(img):
+        """The bare cave background with no UI at all: the game hung on a server reset."""
+        ref = v.template("screen_server_reset_small")
+        ref = cv2.cvtColor(ref, cv2.COLOR_BGR2GRAY) if ref.ndim == 3 else ref
+        small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (96, 50), interpolation=cv2.INTER_AREA)
+        return float(np.abs(small.astype(np.int16) - ref.astype(np.int16)).mean()) < 8
+
     def save_screenshot(self, reason):
         if self.last_img is None:
             return None
@@ -766,6 +774,8 @@ class Bot:
                     # A still, unknown screen (defeat, new pop-up…) stops quickly; a moving one
                     # (loading) gets much longer, like the JP tool's 120 s loading watchdog.
                     if now - static_since > self.s["unknown_timeout"]:
+                        if self.is_server_reset_hang(img):
+                            raise Stop("the game is stuck on the empty cave (server reset)", False)
                         raise Stop("unrecognised screen (defeat, new pop-up, or something new?)", True)
                     if now - since > self.s.get("loading_timeout", 120):
                         raise Stop("unrecognised screen kept changing for too long", True)
