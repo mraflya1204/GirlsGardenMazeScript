@@ -40,11 +40,17 @@ SCREENS = [
     ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
     ("loading", "sys_loading", (760, 300, 400, 400)),  # "ZG" logo, as the JP tool's Sys_Loading
     ("support_select", "title_support_select", (850, 200, 680, 130)),
+    ("select_helper", "title_select_helper", (100, 0, 400, 100)),
 ]
 
 # "Select type for Support" cards (after a boss battle that isn't the last)
 SUPPORT_TITLES = [(700, 386, 240, 36), (1070, 386, 240, 36), (1440, 386, 240, 36)]
 SUPPORT_CLICK = [(810, 540), (1180, 540), (1550, 540)]
+
+# "Select Helper" formation screen (after Join)
+FORMATION_REGION = (100, 575, 870, 290)     # the 6 slots, front row then back row
+HELPER_LIST_REGION = (1000, 280, 900, 600)  # unit cards on the right
+SUPPORT_CARD_OFFSET = (47, 52)              # ribbon match centre -> card centre
 
 # Places the bot must never click on a given screen (x, y, w, h): premium-currency "+",
 # home/mail/menu, and the bottom navigation bar with Shop and Recruit.
@@ -117,6 +123,7 @@ class Bot:
         self.ore_log = []
         self.last_img = None
         self.stop_key = None
+        self.helper_placed_at = 0.0
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
@@ -279,8 +286,39 @@ class Bot:
                 i = offered.index(wanted)
                 self.click(SUPPORT_CLICK[i], "support_select", f'support type "{wanted}"')
                 return True
-        raise Stop(f"no support type from the priority list offered ({raw}) — "
-                   "edit config/support_priority.yaml", True)
+        # None of the wanted types: skip the support unit.
+        pos = v.find(img, "btn_leave_support", (1550, 870, 370, 130), 0.8)
+        if not pos:
+            return False
+        log.info("none of %s offered — leaving without a support unit", self.supports)
+        self.click(pos, "support_select", "Leave")
+        return True
+
+    def on_select_helper(self, img):
+        """Place the rented SUPPORT unit into an empty formation slot, then OK."""
+        ok = v.find(img, "btn_ok_helper", (1500, 880, 400, 120), 0.8)
+        if not ok:
+            return False
+        if time.time() - self.helper_placed_at < 30:
+            self.click(ok, "select_helper", "OK")  # already placed on this visit
+            return True
+        support = v.find(img, "support_ribbon", HELPER_LIST_REGION, 0.8)
+        if not support:
+            raise Stop("Select Helper: no SUPPORT unit in the list", True)
+        empties = v.find_all(img, "slot_empty_plus", FORMATION_REGION, 0.85)
+        if not empties:
+            raise Stop("Select Helper: no empty slot — replacing the identical character "
+                       "needs an example screen first", True)
+        slot = min(empties, key=lambda p: (p[1], p[0]))  # front row first, then leftmost
+        self.click(slot, "select_helper", "empty slot")
+        card = (support[0] + SUPPORT_CARD_OFFSET[0], support[1] + SUPPORT_CARD_OFFSET[1])
+        self.click(card, "select_helper", "SUPPORT unit")
+        after = v.find_all(self.look(), "slot_empty_plus", FORMATION_REGION, 0.85)
+        if len(after) != len(empties) - 1:
+            raise Stop("Select Helper: the support unit didn't land in the slot", True)
+        self.helper_placed_at = time.time()
+        self.click(ok, "select_helper", "OK")
+        return True
 
     def on_select_route(self, img):
         pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
@@ -442,6 +480,7 @@ class Bot:
             "maze_dive": self.on_maze_dive, "quest_prep": self.on_quest_prep,
             "loading": lambda img: True,  # just wait
             "support_select": self.on_support_select,
+            "select_helper": self.on_select_helper,
         }
         last_screen, since = None, time.time()
         idle_since = time.time()

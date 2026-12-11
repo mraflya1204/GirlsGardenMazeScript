@@ -9,6 +9,7 @@ import pytesseract
 
 TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
 _cache: dict[str, np.ndarray] = {}
+_masks: dict[str, np.ndarray | None] = {}
 
 
 def template(name: str) -> np.ndarray:
@@ -17,7 +18,19 @@ def template(name: str) -> np.ndarray:
         if img is None:
             raise FileNotFoundError(TEMPLATE_DIR / f"{name}.png")
         _cache[name] = img
+        # Optional <name>_mask.png: white = pixels that must match, black = ignore
+        # (e.g. the SUPPORT ribbon, drawn over a different character every time).
+        mask_path = TEMPLATE_DIR / f"{name}_mask.png"
+        m = cv2.imread(str(mask_path), cv2.IMREAD_GRAYSCALE) if mask_path.exists() else None
+        _masks[name] = None if m is None else cv2.merge([m, m, m])
     return _cache[name]
+
+
+def _match_map(hay, name):
+    tpl = template(name)
+    mask = _masks.get(name)
+    res = cv2.matchTemplate(hay, tpl, cv2.TM_CCOEFF_NORMED, mask=mask)
+    return np.nan_to_num(res, nan=0.0, posinf=0.0, neginf=0.0)
 
 
 def crop(img, region):
@@ -41,7 +54,7 @@ def match(img, name, region=None):
         hay = crop(img, region)
     if hay.shape[0] < tpl.shape[0] or hay.shape[1] < tpl.shape[1]:
         return 0.0, None
-    res = cv2.matchTemplate(hay, tpl, cv2.TM_CCOEFF_NORMED)
+    res = _match_map(hay, name)
     _, score, _, loc = cv2.minMaxLoc(res)
     th, tw = tpl.shape[:2]
     return float(score), (ox + loc[0] + tw // 2, oy + loc[1] + th // 2)
@@ -54,7 +67,7 @@ def find_all(img, name, region=None, threshold=0.85):
     hay = crop(img, region) if region else img
     if hay.shape[0] < tpl.shape[0] or hay.shape[1] < tpl.shape[1]:
         return []
-    res = cv2.matchTemplate(hay, tpl, cv2.TM_CCOEFF_NORMED)
+    res = _match_map(hay, name)
     th, tw = tpl.shape[:2]
     ys, xs = np.where(res >= threshold)
     hits = sorted(zip(res[ys, xs], xs, ys), reverse=True)
