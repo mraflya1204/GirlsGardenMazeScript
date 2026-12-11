@@ -10,7 +10,7 @@ import numpy as np
 import yaml
 
 from . import vision as v
-from .game import Game, GameNotFound
+from .game import Game, GameNotFound, StopKey
 
 ROOT = Path(__file__).resolve().parent.parent
 STOP_FILE = ROOT / "STOP"
@@ -38,6 +38,7 @@ SCREENS = [
     ("shop", "title_tune_up", (100, 0, 320, 100)),
     ("maze_dive", "title_maze_dive", (100, 0, 320, 100)),
     ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
+    ("loading", "sys_loading", (760, 300, 400, 400)),  # "ZG" logo, as the JP tool's Sys_Loading
 ]
 
 # Places the bot must never click on a given screen (x, y, w, h): premium-currency "+",
@@ -102,6 +103,7 @@ class Bot:
         self.runs = 0
         self.ore_log = []
         self.last_img = None
+        self.stop_key = None
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
@@ -110,12 +112,31 @@ class Bot:
     def check_stop(self):
         if STOP_FILE.exists():
             STOP_FILE.unlink(missing_ok=True)
-            raise Stop("stop key pressed")
+            raise Stop("stop.sh")
+        if self.stop_key and self.stop_key.pressed.is_set():
+            raise Stop(f"{self.stop_key.key} key pressed")
 
     def look(self):
+        """Capture the game. If the window vanishes (restart, crash), keep looking for it
+        for a while before giving up."""
         self.check_stop()
-        self.last_img = self.game.capture()
-        return self.last_img
+        deadline = time.time() + self.s.get("window_lost_timeout", 60)
+        warned = False
+        while True:
+            try:
+                self.last_img = self.game.capture()
+                return self.last_img
+            except Exception as err:
+                if time.time() > deadline:
+                    raise GameNotFound(f"game window lost ({err})")
+                if not warned:
+                    log.info("can't capture the game window (%s) — retrying", err)
+                    warned = True
+                self.wait(2.0)
+                try:
+                    self.game.find_window()
+                except GameNotFound:
+                    pass
 
     def wait(self, seconds):
         end = time.time() + seconds
@@ -131,7 +152,19 @@ class Bot:
             log.info("[dry-run] would click %s at %s", label, pt)
             return
         log.info("click %s at %s", label, pt)
-        self.game.click(*pt)
+        # Only press when the game itself is under the pointer; if another window covers it,
+        # pause until it's uncovered rather than clicking that window.
+        deadline = time.time() + self.s.get("covered_timeout", 120)
+        warned = False
+        while not self.game.click(*pt):
+            if not warned:
+                log.info("PAUSED: another window is covering the game — bring the game to the front to continue")
+                warned = True
+            if time.time() > deadline:
+                raise Stop("the game stayed covered by another window")
+            self.wait(1.0)
+        if warned:
+            log.info("resumed")
         self.wait(self.s["after_click_wait"])
 
     def identify(self, img):
@@ -312,11 +345,28 @@ class Bot:
         if not pos:
             raise Stop("could not find the Done button", True)
         self.click(pos, "shop", "Done")
+        # Leaving with Ore left (everything maxed, daily limit reached) may ask for
+        # confirmation, like the JP version does. Confirm with OK — only right after Done.
+        for _ in range(3):
+            img = self.look()
+            if self.identify(img) not in (None, "shop"):
+                break
+            ok = v.find_word(img, "ok", min_ratio=1.0)
+            if ok:
+                self.click(ok, "popup", '"OK" (confirm leaving the shop)')
+                break
+            self.wait(1.0)
         return True
 
     # ------------------------------------------------------------ main loop
     def run(self):
         STOP_FILE.unlink(missing_ok=True)
+        key = self.s.get("stop_key", "End")
+        try:
+            self.stop_key = StopKey(self.s["x_display"], key)
+            self.stop_key.start()
+        except Exception as err:  # someone else holds the key: stop.sh / Ctrl+C still work
+            log.info("couldn't reserve the %s key (%s) — use stop.sh or Ctrl+C", key, err)
         self.game.find_window()
         if not self.dry:
             self.game.open_input()
@@ -325,11 +375,14 @@ class Bot:
             "select_relic": self.on_select_relic, "select_route": self.on_select_route,
             "search_results": self.on_search_results, "shop": self.on_shop,
             "maze_dive": self.on_maze_dive, "quest_prep": self.on_quest_prep,
+            "loading": lambda img: True,  # just wait
         }
         last_screen, since = None, time.time()
         idle_since = time.time()
         last_popup_try = 0.0
-        log.info("bot started%s — press your stop key (or Ctrl+C) to stop", " (dry run)" if self.dry else "")
+        prev_small, static_since = None, time.time()
+        log.info("bot started%s — press %s in the game (or run stop.sh / Ctrl+C) to stop",
+                 " (dry run)" if self.dry else "", key)
         try:
             while True:
                 img = self.look()
@@ -341,13 +394,24 @@ class Bot:
                         self.speed_clicks = 0
                     last_screen, since, idle_since = screen, now, now
 
+                # Is the picture still moving (loading animation, transition)? Compare a
+                # thumbnail with the previous one.
+                small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (96, 50)).astype(np.int16)
+                if prev_small is None or np.abs(small - prev_small).mean() > 2.0:
+                    static_since = now
+                prev_small = small
+
                 if screen is None:
                     if now - last_popup_try > 3 and now - since > 2:
                         last_popup_try = now
                         if self.try_close_popup(img):
                             continue
-                    if now - since > self.s["unknown_timeout"]:
+                    # A still, unknown screen (defeat, new pop-up…) stops quickly; a moving one
+                    # (loading) gets much longer, like the JP tool's 120 s loading watchdog.
+                    if now - static_since > self.s["unknown_timeout"]:
                         raise Stop("unrecognised screen (defeat, new pop-up, or something new?)", True)
+                    if now - since > self.s.get("loading_timeout", 120):
+                        raise Stop("unrecognised screen kept changing for too long", True)
                 else:
                     acted = handlers[screen](img)
                     if acted:
@@ -355,7 +419,8 @@ class Bot:
                     elif now - idle_since > 4 and now - last_popup_try > 3:
                         last_popup_try = now
                         self.try_close_popup(img)  # its button may be hidden behind a pop-up
-                    limit = self.s["battle_timeout"] if screen == "battle" else self.s["stuck_timeout"]
+                    limit = {"battle": self.s["battle_timeout"],
+                             "loading": self.s.get("loading_timeout", 120)}.get(screen, self.s["stuck_timeout"])
                     if screen != "shop" and now - since > limit:
                         raise Stop(f"stuck on {screen} for {int(now - since)}s", True)
                     if screen == "shop":

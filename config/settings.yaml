@@ -7,4 +7,8 @@ after_click_wait: 1.0     # seconds to wait after a click before looking again
 
 battle_timeout: 600       # stop if one battle lasts longer than this (seconds)
 stuck_timeout: 60         # stop if any other screen doesn't change for this long
-unknown_timeout: 15       # stop if the screen is unrecognised for this long (after trying "Close")
+unknown_timeout: 15       # stop if an unrecognised screen stays still this long (after trying "Close")
+loading_timeout: 120      # stop if an unrecognised screen keeps moving (loading) this long
+covered_timeout: 120      # stop if another window covers the game this long (bot pauses meanwhile)
+window_lost_timeout: 60   # stop if the game window can't be captured this long
+stop_key: End             # press while the game is focused to stop the bot

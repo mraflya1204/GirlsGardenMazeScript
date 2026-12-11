@@ -13,9 +13,9 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 
 ## Stop
 
-- Run `./stop.sh`, ideally bound to a key: System Settings → Keyboard → Shortcuts →
-  Add New → Command or Script → point it at `stop.sh` in this folder.
-- Or press Ctrl+C in the terminal.
+- Press **End** while the game window is focused (change it with `stop_key` in `config/settings.yaml`).
+- Or run `./stop.sh` (bindable to a global shortcut: System Settings → Keyboard → Shortcuts →
+  Add New → Command or Script), or press Ctrl+C in the terminal.
 
 ## What it does
 
@@ -29,6 +29,10 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Select Route | Select Route (the game's default branch) |
 | Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
 | Pop-ups | Clicks "Close" |
+
+Loading screens (the "ZG" logo) are waited out. If another window covers the game, the bot pauses
+instead of clicking it, and resumes when the game is in front again. If the game window disappears
+it keeps looking for it for a minute. After pressing Done in the shop it confirms an "OK" prompt if one appears.
 
 It never clicks the top bar (premium currency "+", home, mail, menu) or the bottom bar (Shop, Recruit).
 

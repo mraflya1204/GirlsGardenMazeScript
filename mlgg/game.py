@@ -6,12 +6,13 @@ KWin ignores X11 synthetic input (xdotool) on Wayland.
 """
 import os
 import subprocess
+import threading
 import time
 
 import cv2
 import numpy as np
 from evdev import AbsInfo, UInput, ecodes as e
-from Xlib import X, display
+from Xlib import X, XK, display
 
 # All coordinates in this project are in "reference space": the game window at 1920x1002,
 # which is the size every screenshot in reference/ and templates/ was taken at.
@@ -21,6 +22,28 @@ ABS_MAX = 32767
 
 class GameNotFound(RuntimeError):
     pass
+
+
+class StopKey(threading.Thread):
+    """Grabs a key (End by default) on the X display. XWayland only delivers it while an
+    X11 window — in practice the game — has focus, so: focus the game and press End."""
+
+    def __init__(self, x_display: str, key: str = "End"):
+        super().__init__(daemon=True)
+        self.key = key
+        self.pressed = threading.Event()
+        self.dpy = display.Display(x_display)
+        root = self.dpy.screen().root
+        self.keycode = self.dpy.keysym_to_keycode(XK.string_to_keysym(key))
+        root.grab_key(self.keycode, X.AnyModifier, True, X.GrabModeAsync, X.GrabModeAsync)
+        root.change_attributes(event_mask=X.KeyPressMask)
+        self.dpy.sync()
+
+    def run(self):
+        while not self.pressed.is_set():
+            ev = self.dpy.next_event()
+            if ev.type == X.KeyPress and ev.detail == self.keycode:
+                self.pressed.set()
 
 
 class Game:
@@ -84,8 +107,15 @@ class Game:
         self.ui.write(e.EV_ABS, e.ABS_Y, round(sy / (self.desk_h - 1) * ABS_MAX))
         self.ui.syn()
 
-    def click(self, x, y):
-        """Click at reference-space (x, y) inside the game window."""
+    def pointer_on_game(self) -> bool:
+        """True if the X server says the pointer is over the game window. When another
+        (Wayland) window covers that spot, XWayland doesn't see the pointer there."""
+        p = self.root.query_pointer()
+        return bool(p.child) and p.child.id == self.win.id
+
+    def click(self, x, y) -> bool:
+        """Click at reference-space (x, y) inside the game window.
+        Returns False (without pressing) if the game isn't what's under the pointer."""
         wx, wy, w, h = self._geometry()
         sx = wx + x * w / REF_W
         sy = wy + y * h / REF_H
@@ -94,6 +124,9 @@ class Game:
             self._move_screen(sx + dx, sy)
             time.sleep(0.08)
         time.sleep(0.3)
+        if not self.pointer_on_game():
+            return False  # something else is on top of the game: never click it
         self.ui.write(e.EV_KEY, e.BTN_LEFT, 1); self.ui.syn()
         time.sleep(0.12)
         self.ui.write(e.EV_KEY, e.BTN_LEFT, 0); self.ui.syn()
+        return True
