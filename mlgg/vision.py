@@ -119,6 +119,29 @@ def find_word(img, word, min_ratio=0.8):
     return pos if best >= min_ratio else None
 
 
+def find_words(img, region, words, min_ratio=0.8):
+    """OCR a region; for each wanted word, the box (left, top, w, h) of its best match
+    in full-image coordinates, or None."""
+    x0, y0 = region[0], region[1]
+    g = cv2.cvtColor(crop(img, region), cv2.COLOR_BGR2GRAY)
+    g = cv2.resize(g, None, fx=2, fy=2, interpolation=cv2.INTER_CUBIC)
+    data = pytesseract.image_to_data(g, config="--psm 11", output_type=pytesseract.Output.DICT)
+    out = {}
+    for word in words:
+        best, box = 0.0, None
+        for i, txt in enumerate(data["text"]):
+            t = re.sub(r"[^a-z]", "", txt.lower())
+            if not t:
+                continue
+            r = difflib.SequenceMatcher(None, t, word.lower()).ratio()
+            if r > best:
+                best = r
+                box = (x0 + data["left"][i] // 2, y0 + data["top"][i] // 2,
+                       data["width"][i] // 2, data["height"][i] // 2)
+        out[word] = box if best >= min_ratio else None
+    return out
+
+
 def best_name(text, names, min_ratio=0.75):
     """Fuzzy-match OCR text against a list of names. Returns (name, ratio) or (None, best)."""
     t = re.sub(r"[^a-z ]", "", text.lower()).strip()

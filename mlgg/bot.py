@@ -45,7 +45,8 @@ SCREENS = [
     ("maze_dive", "title_maze_dive", (100, 0, 320, 100)),
     ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
     ("loading", "sys_loading", (760, 300, 400, 400)),  # "ZG" logo, as the JP tool's Sys_Loading
-    ("support_select", "title_support_select", (850, 200, 680, 130)),
+    ("support_select", "title_support_select", (850, 200, 680, 130)),     # Physical / EN / Agile
+    ("support_select", "title_support_attribute", (820, 200, 740, 130)), # Cute / Aggressive / …
     ("select_helper", "title_select_helper", (100, 0, 400, 100)),
     ("mid_shop", "title_mid_shop", (60, 640, 480, 150)),  # "Choose a Relic to purchase for Ore"
     ("helper_list", "btn_join", (580, 140, 1300, 740)),   # helper cards with Join buttons
@@ -59,8 +60,8 @@ OVERLAYS = [
 ]
 
 # "Select type for Support" cards (after a boss battle that isn't the last)
-SUPPORT_TITLES = [(700, 386, 240, 36), (1070, 386, 240, 36), (1440, 386, 240, 36)]
-SUPPORT_CLICK = [(810, 540), (1180, 540), (1550, 540)]
+SUPPORT_TITLE_ROW = (620, 375, 1140, 55)   # where the card titles (PHYSICAL TYPE, CUTE, …) are
+SUPPORT_CARD_FROM_TITLE = (90, 150)         # title's top-left -> a safe point inside its card
 
 # Helper list (cards with Join), relative to each Join button's centre
 HELPER_VIEW = (580, 140, 1300, 740)
@@ -282,19 +283,30 @@ class Bot:
             return True
         return False
 
+    @staticmethod
+    def _cards_readable(texts):
+        """All card names have real text: the cards have finished appearing."""
+        return all(len(re.sub(r"[^A-Za-z]", "", t)) >= 3 for t in texts)
+
     def on_select_relic(self, img):
-        offered = []
-        for region in RELIC_TITLES:
-            name, _ = v.best_name(v.ocr(img, region), self.relics)
-            offered.append(name)
         raw = [v.ocr(img, r) for r in RELIC_TITLES]
+        if not self._cards_readable(raw):
+            return True  # cards still fading in: wait for them
         log.info("relics offered: %s", raw)
+        offered = [v.best_name(text, self.relics)[0] for text in raw]
         for wanted in self.relics:
             if wanted in offered:
                 i = offered.index(wanted)
                 self.click(RELIC_CLICK[i], "select_relic", f'relic "{wanted}"')
                 return True
-        raise Stop(f"no relic from the priority list offered ({raw}) — add them to config/relic_priority.yaml", True)
+        # Readable but nothing listed: make sure with a second look before giving up.
+        self.wait(1.5)
+        img = self.look()
+        again = [v.ocr(img, r) for r in RELIC_TITLES]
+        if not self._cards_readable(again) or any(v.best_name(t, self.relics)[0] for t in again):
+            return True  # still changing, or now matches: decide on the next pass
+        raise Stop(f"no relic from the priority list offered ({again}) — add them to "
+                   "config/relic_priority.yaml", True)
 
     def highlighted_node(self, img):
         """Type of the node the info panel describes: 'risky', 'battle' or 'other'."""
@@ -324,16 +336,17 @@ class Bot:
         return None  # no battle on offer (e.g. only the boss): keep the game's default
 
     def on_support_select(self, img):
-        raw = [v.ocr(img, r) for r in SUPPORT_TITLES]
-        offered = []
-        for text in raw:
-            cleaned = re.sub(r"type", "", text.lower())  # "PHYSICAL TYPE" -> "physical"
-            offered.append(v.best_name(cleaned, self.supports)[0])
-        log.info("support types offered: %s", raw)
+        """Type cards (Physical/EN/Agile) or attribute cards (Cute, …), one to three of them,
+        laid out differently by count: find the wanted names anywhere in the card-title row."""
+        found = v.find_words(img, SUPPORT_TITLE_ROW, self.supports)
+        log.info("support options found: %s", {k: bool(b) for k, b in found.items()})
         for wanted in self.supports:
-            if wanted in offered:
-                i = offered.index(wanted)
-                self.click(SUPPORT_CLICK[i], "support_select", f'support type "{wanted}"')
+            box = found.get(wanted)
+            if box:
+                # The title sits at the card's top-left; the card centre is ~90 px right of
+                # where the title starts and ~140 px below it.
+                self.click((box[0] + SUPPORT_CARD_FROM_TITLE[0], box[1] + SUPPORT_CARD_FROM_TITLE[1]),
+                           "support_select", f'support "{wanted}"')
                 return True
         # None of the wanted types: skip the support unit.
         pos = v.find(img, "btn_leave_support", (1550, 870, 370, 130), 0.8)
