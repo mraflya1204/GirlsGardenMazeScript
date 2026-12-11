@@ -572,6 +572,8 @@ class Bot:
         if count < MIN_PARTY:
             self.wait(1.0)  # re-check on a fresh frame so a passing animation can't trigger it
             img = self.look()
+            if self.identify(img) != "select_route":
+                return True  # the screen moved on (e.g. fading out after End Dive): look again
             count = self.party_size(img)
             if count < MIN_PARTY:
                 return self.suspend_run(img, count)
