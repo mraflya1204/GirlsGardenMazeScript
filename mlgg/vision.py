@@ -38,10 +38,29 @@ def crop(img, region):
     return img[y:y + h, x:x + w]
 
 
+RESCALES = (0.96, 1.04, 0.94, 1.06, 0.92, 1.08)  # tried only when the normal size fails
+
+
 def find(img, name, region=None, threshold=0.85):
-    """Find a template. Returns (x, y) of its centre in full-image coords, or None."""
+    """Find a template. Returns (x, y) of its centre in full-image coords, or None.
+    Buttons are sometimes drawn a little smaller or bigger (pressed / pulsing), so if the
+    normal size doesn't match, slightly rescaled copies of the template are tried."""
     score, pos = match(img, name, region)
-    return pos if score >= threshold else None
+    if score >= threshold:
+        return pos
+    tpl, mask = template(name), _masks.get(name)
+    hay = crop(img, region) if region else img
+    ox, oy = (region[0], region[1]) if region else (0, 0)
+    for s in RESCALES:
+        t2 = cv2.resize(tpl, None, fx=s, fy=s, interpolation=cv2.INTER_AREA if s < 1 else cv2.INTER_LINEAR)
+        if t2.shape[0] > hay.shape[0] or t2.shape[1] > hay.shape[1]:
+            continue
+        m2 = None if mask is None else cv2.resize(mask, (t2.shape[1], t2.shape[0]), interpolation=cv2.INTER_NEAREST)
+        res = np.nan_to_num(cv2.matchTemplate(hay, t2, cv2.TM_CCOEFF_NORMED, mask=m2), nan=0.0, posinf=0.0, neginf=0.0)
+        _, best, _, loc = cv2.minMaxLoc(res)
+        if best >= threshold:
+            return (ox + loc[0] + t2.shape[1] // 2, oy + loc[1] + t2.shape[0] // 2)
+    return None
 
 
 def match(img, name, region=None):
