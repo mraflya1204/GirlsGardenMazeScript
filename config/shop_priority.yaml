@@ -8,4 +8,4 @@ order:
     tabs: [Physical, Agile, EN]
   - menu: artifacts
     tabs: [Physical, Agile, EN]
-  - menu: mining        # Funds -> Training Report -> Technical Report
+# mining is skipped (add "  - menu: mining" back here to buy Funds -> Training Report -> Technical Report)
