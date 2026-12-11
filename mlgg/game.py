@@ -126,9 +126,11 @@ class Game:
         p = self.root.query_pointer()
         return bool(p.child) and p.child.id == self.win.id
 
-    def click(self, x, y) -> bool:
+    def click(self, x, y, verify=None):
         """Click at reference-space (x, y) inside the game window.
-        Returns False (without pressing) if the game isn't what's under the pointer."""
+        Returns True if pressed, False (without pressing) if the game isn't what's under the
+        pointer, None (without pressing) if verify() — called after hovering, right before
+        the press — says the screen is no longer the one the click was meant for."""
         wx, wy, w, h = self._geometry()
         sx = wx + x * w / REF_W
         sy = wy + y * h / REF_H
@@ -139,6 +141,8 @@ class Game:
         time.sleep(0.3)
         if not self.pointer_on_game():
             return False  # something else is on top of the game: never click it
+        if verify and not verify():
+            return None  # the screen changed while hovering: don't press
         self.ui.write(e.EV_KEY, e.BTN_LEFT, 1); self.ui.syn()
         time.sleep(0.12)
         self.ui.write(e.EV_KEY, e.BTN_LEFT, 0); self.ui.syn()

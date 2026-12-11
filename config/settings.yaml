@@ -4,6 +4,7 @@ x_display: ":0"
 
 poll_interval: 1.0        # seconds between screen checks
 after_click_wait: 1.0     # seconds to wait after a click before looking again
+repeat_cooldown: 3        # don't repeat an action on the same screen within this many seconds
 
 battle_timeout: 600       # stop if one battle lasts longer than this (seconds)
 stuck_timeout: 60         # stop if any other screen doesn't change for this long

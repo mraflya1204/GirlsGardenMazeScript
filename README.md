@@ -24,7 +24,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Maze Dive | Prepare |
 | Quest Preparation | Explore |
 | Battle | Speed to x3; Skip when unlocked, otherwise wait |
-| Victory / Search Results | Next |
+| Victory / Defeat / Search Results | Next |
 | Select Relic | First relic from `config/relic_priority.yaml` |
 | Select Route | If fewer than 5 characters are left of Info: Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
 | Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
@@ -34,13 +34,14 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first); if none, in place of the same character on the team (matched by colours; stops if unsure). Then OK |
 | Pop-ups | Clicks "Close" |
 
-Loading screens (the "ZG" logo) are waited out. If another window covers the game, the bot pauses
+Right before every press the bot re-checks the screen; if it changed during the hover, the click is cancelled
+(so a click meant for one screen never lands on the next). Loading screens (the "ZG" logo) are waited out. If another window covers the game, the bot pauses
 instead of clicking it, and resumes when the game is in front again. If the game window disappears
 it keeps looking for it for a minute. After pressing Done in the shop it confirms an "OK" prompt if one appears.
 
 It never clicks the top bar (premium currency "+", home, mail, menu) or the bottom bar (Shop, Recruit).
 
-When it meets something it doesn't know (defeat, a new pop-up, relics that aren't in the list) it stops and saves a
+When it meets something it doesn't know (a new pop-up, relics that aren't in the list) it stops and saves a
 screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 
 ## Files

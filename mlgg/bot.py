@@ -19,6 +19,11 @@ UNKNOWN_DIR = ROOT / "unknown"
 log = logging.getLogger("mlgg")
 
 
+class ScreenChanged(Exception):
+    """A click was cancelled because the screen changed just before the press; the main
+    loop simply looks again."""
+
+
 class Stop(Exception):
     """Raised to end the bot. `screenshot` says whether to save the current screen."""
 
@@ -150,6 +155,8 @@ class Bot:
         self.last_img = None
         self.stop_key = None
         self.helper_placed_at = 0.0
+        self.last_action = (None, 0.0)
+        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS}
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
@@ -198,11 +205,22 @@ class Bot:
             log.info("[dry-run] would click %s at %s", label, pt)
             return
         log.info("click %s at %s", label, pt)
+        # Right before pressing, make sure the game still shows the screen this click is for:
+        # a click meant for one screen must never land on the next one.
+        verify = None
+        if screen in self.screen_names:
+            verify = lambda: self.identify(self.game.capture()) == screen
         # Only press when the game itself is under the pointer; if another window covers it,
         # pause until it's uncovered rather than clicking that window.
         deadline = time.time() + self.s.get("covered_timeout", 120)
         warned = False
-        while not self.game.click(*pt):
+        while True:
+            pressed = self.game.click(*pt, verify=verify)
+            if pressed is None:
+                log.info("screen changed before the click — cancelled")
+                raise ScreenChanged()
+            if pressed:
+                break
             if not warned:
                 log.info("PAUSED: another window is covering the game — bring the game to the front to continue")
                 warned = True
@@ -211,6 +229,7 @@ class Bot:
             self.wait(1.0)
         if warned:
             log.info("resumed")
+        self.last_action = (screen, time.time())
         self.wait(self.s["after_click_wait"])
 
     def identify(self, img):
@@ -493,7 +512,12 @@ class Bot:
         return True  # the exit dialog comes next; on_exit_dialog presses End Dive
 
     def on_defeat(self, img):
-        raise Stop("battle lost (DEFEAT screen)", True)
+        pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
+        if pos:
+            log.info("battle lost")
+            self.click(pos, "defeat", "Next (defeat)")
+            return True
+        return False
 
     def on_exit_dialog(self, img):
         """After Suspend: always End Dive (never Suspend Dive or Cancel)."""
@@ -712,7 +736,16 @@ class Bot:
                     if now - since > self.s.get("loading_timeout", 120):
                         raise Stop("unrecognised screen kept changing for too long", True)
                 else:
-                    acted = handlers[screen](img)
+                    # Don't repeat an action on the same screen while it's still animating away.
+                    act_screen, act_time = self.last_action
+                    if (screen == act_screen and screen != "shop"
+                            and now - act_time < self.s.get("repeat_cooldown", 3)):
+                        self.wait(0.5)
+                        continue
+                    try:
+                        acted = handlers[screen](img)
+                    except ScreenChanged:
+                        continue
                     if acted:
                         idle_since = now
                     elif now - idle_since > 4 and now - last_popup_try > 3:
