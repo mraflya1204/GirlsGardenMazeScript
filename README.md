@@ -4,6 +4,17 @@ Plays Maze Dive in Muv-Luv Girls Garden X on its own, run after run, until you p
 
 ## Run
 
+**With a window** (Start / Stop buttons, live log, current screen, runs and Ore earned):
+
+```sh
+./gui.sh                            # or: .venv/bin/python -m mlgg.gui
+```
+
+Keep the window beside the game, not on top of it: if it covers the game, the bot pauses
+rather than click it. The full log is also in `logs/bot.log`.
+
+**From a terminal:**
+
 ```sh
 .venv/bin/python -m mlgg            # play
 .venv/bin/python -m mlgg --dry-run  # only watch and log what it would click
@@ -13,6 +24,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 
 ## Stop
 
+- Press **Stop** in the window (the bot finishes its current step; it's killed if it hasn't stopped after 15 s).
 - Press **End** while the game window is focused (change it with `stop_key` in `config/settings.yaml`).
 - Or run `./stop.sh` (bindable to a global shortcut: System Settings → Keyboard → Shortcuts →
   Add New → Command or Script), or press Ctrl+C in the terminal.

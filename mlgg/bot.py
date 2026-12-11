@@ -170,7 +170,7 @@ class Bot:
     def check_stop(self):
         if STOP_FILE.exists():
             STOP_FILE.unlink(missing_ok=True)
-            raise Stop("stop.sh")
+            raise Stop("stop requested (Stop button or stop.sh)")
         if self.stop_key and self.stop_key.pressed.is_set():
             raise Stop(f"{self.stop_key.key} key pressed")
 
@@ -185,10 +185,12 @@ class Bot:
                 self.last_img = self.game.capture()
                 return self.last_img
             except Exception as err:
+                why = ("the game window isn't visible — minimised or on another desktop?"
+                       if "BadMatch" in repr(err) else f"can't capture the game window ({err})")
                 if time.time() > deadline:
-                    raise GameNotFound(f"game window lost ({err})")
+                    raise GameNotFound(why)
                 if not warned:
-                    log.info("can't capture the game window (%s) — retrying", err)
+                    log.info("%s — waiting for it", why)
                     warned = True
                 self.wait(2.0)
                 try:
