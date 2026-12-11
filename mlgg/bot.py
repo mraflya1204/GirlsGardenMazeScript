@@ -112,12 +112,13 @@ MENU = {"daily": (115, 322), "type_gear": (115, 441), "mining": (115, 560), "art
 TYPE_TABS = [("Physical", 412, "gear_tab_physical_active"),
              ("EN", 625, "gear_tab_en_active"),
              ("Agile", 838, "gear_tab_agile_active")]
-DAILY_TABS = [("Skill Report I", 412), ("Skill Report II", 625), ("Disk", 838), ("Unit", 1052)]
 TAB_Y = 173
+AREA_DIGITS = (1300, 290, 440, 140)       # Maze Dive "START AREA 010"
+AREA_RIGHT = (1812, 352)                  # right arrow: +1 per press
+AREA_STEP = 10
 MULTIPLIER_VALUE = (1665, 157, 100, 40)   # "x1" / "x10" / "MAX"
 MULTIPLIER_BTN = (1793, 176)              # the cycle button right of the value
 SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
-LIMIT_REGION = (310, 815, 330, 40)
 FINAL_TOTAL_REGION = (960, 490, 190, 85)
 
 
@@ -155,6 +156,8 @@ class Bot:
         self.last_img = None
         self.stop_key = None
         self.helper_placed_at = 0.0
+        self.raise_area = False   # set when every Tune-up item was maxed
+        self.not_maxed = False
         self.last_action = (None, 0.0)
         self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS}
         # per-battle state
@@ -550,8 +553,32 @@ class Bot:
         self.click(pos, "search_results", "Next")
         return True
 
+    def start_area(self, img):
+        txt = re.sub(r"[^0-9]", "", v.ocr(img, AREA_DIGITS, whitelist="0123456789"))
+        return int(txt) if txt else None
+
+    def raise_start_area(self, img):
+        """Press the right arrow until the start area is AREA_STEP higher (or won't go higher)."""
+        start = self.start_area(img)
+        if start is None:
+            raise Stop("couldn't read the start area to raise it", True)
+        target, area = start + AREA_STEP, start
+        log.info("raising the start area %d -> %d", start, target)
+        while area < target:
+            self.click(AREA_RIGHT, "maze_dive", f"start area arrow (now {area})")
+            new = self.start_area(self.look())
+            if new is None or new <= area:
+                log.info("the start area won't go above %s — keeping it", area)
+                break
+            area = new
+        self.raise_area = False
+        log.info("start area is now %s", area)
+
     def on_maze_dive(self, img):
         pos = v.find(img, "btn_prepare", (1480, 760, 440, 130), 0.8)
+        if pos and self.raise_area:
+            self.raise_start_area(img)
+            return True  # look again before Prepare
         if pos:
             self.click(pos, "maze_dive", "Prepare")
             return True
@@ -610,9 +637,18 @@ class Bot:
             self.click(MULTIPLIER_BTN, "shop", f"Multiplier (x{m})")
         log.info("Multiplier didn't reach MAX after 4 presses — leaving it")
 
+    def slot_maxed(self, img, i):
+        """LvMAX: orange button, or the level reads full (e.g. Lv20/20)."""
+        b, g, r = v.mean_bgr(img, slot_btn_region(i))
+        if r > 200 and g < 160 and b < 100:  # orange "LvMAX"
+            return True
+        lv = re.search(r"(\d+)\s*/\s*(\d+)", v.ocr(img, slot_lv_region(i), invert=True,
+                                                    whitelist="Lv0123456789/"))
+        return bool(lv) and int(lv.group(1)) >= int(lv.group(2))
+
     def upgrade_menu(self, key, n_slots, tabs=True):
         """Type Gear / Artifacts / Mining: press Use or level-up on each item in order.
-        Returns False once the Ore is gone."""
+        Sets self.not_maxed if any item isn't maxed. Returns False once the Ore is gone."""
         self.open_menu(key)
         for tab in (TYPE_TABS if tabs else [None]):
             if tab:
@@ -621,61 +657,46 @@ class Bot:
             for i in range(n_slots):
                 for _ in range(30):  # a gear can need many presses (max is Lv10 or Lv20)
                     img = self.shop_look()
+                    if self.slot_maxed(img, i):
+                        break
                     ore = self.ore(img)
                     if ore == 0:
+                        self.not_maxed = True
                         return False
                     b, g, r = v.mean_bgr(img, slot_btn_region(i))
                     if r < 80 and g > 130 and b > 130:  # teal "Not enough materials"
+                        self.not_maxed = True
                         break
-                    if r > 200 and g < 160 and b < 100:  # orange "LvMAX"
-                        break
-                    lv = re.search(r"(\d+)\s*/\s*(\d+)", v.ocr(img, slot_lv_region(i), invert=True,
-                                                             whitelist="Lv0123456789/"))
-                    if lv and int(lv.group(1)) >= int(lv.group(2)):
-                        break  # maxed
                     self.click(SLOTS[i], "shop", f"{key} {tab[0] if tab else ''} item {i + 1} (ore {ore})")
                     after = self.shop_look()
                     if self.ore(after) == ore and np.array_equal(
                             v.crop(after, slot_lv_region(i)), v.crop(img, slot_lv_region(i))):
                         log.info("item %d didn't change after clicking — moving on", i + 1)
+                        self.not_maxed = True
                         break
         return True
 
-    def daily(self):
-        self.open_menu("daily")
-        for name, x in DAILY_TABS:
-            self.click((x, TAB_Y), "shop", f"daily tab {name}")
-            self.multiplier_max()
-            for i in range(6):
-                for _ in range(8):
-                    img = self.shop_look()
-                    lim = re.search(r"(\d+)\s*/\s*(\d+)", v.ocr(img, LIMIT_REGION, invert=True))
-                    if lim and int(lim.group(1)) == 0:
-                        log.info("daily limit reached")
-                        return
-                    if self.ore(img) == 0:
-                        return
-                    b, g, r = v.mean_bgr(img, slot_label_region(i))
-                    if not (r > 200 and g < 150):  # not bright pink: can't buy
-                        break
-                    self.click(SLOTS[i], "shop", f"daily {name} item {i + 1}")
-
     def on_shop(self, img):
         if self.dry:
-            log.info("[dry-run] shop: ore=%s — would run Type Gear → Artifacts → Mining → Daily → Done",
+            log.info("[dry-run] shop: ore=%s — would run Type Gear → Artifacts → Mining → Done",
                      self.ore(img))
             return True
         log.info("shop: %s Ore to spend", self.ore(img))
+        self.not_maxed = False
+        # Daily is skipped (user's choice). Stops early once the Ore is gone.
         if (self.upgrade_menu("type_gear", 4)
                 and self.upgrade_menu("artifacts", 5)
-                and self.upgrade_menu("mining", 3, tabs=False)):
-            self.daily()
+                and self.upgrade_menu("mining", 3, tabs=False)
+                and not self.not_maxed):
+            log.info("every Tune-up item is maxed — the start area will be raised by %d",
+                     AREA_STEP)
+            self.raise_area = True
         img = self.shop_look()
         pos = v.find(img, "btn_done", (1500, 870, 420, 132), 0.8)
         if not pos:
             raise Stop("could not find the Done button", True)
         self.click(pos, "shop", "Done")
-        # Leaving with Ore left (everything maxed, daily limit reached) may ask for
+        # Leaving with Ore left (everything maxed) may ask for
         # confirmation, like the JP version does. Confirm with OK — only right after Done.
         for _ in range(3):
             img = self.look()
