@@ -1,0 +1,46 @@
+# MLGG Maze Dive bot
+
+Plays Maze Dive in Muv-Luv Girls Garden X on its own, run after run, until you press the stop key.
+
+## Run
+
+```sh
+.venv/bin/python -m mlgg            # play
+.venv/bin/python -m mlgg --dry-run  # only watch and log what it would click
+```
+
+Start it from any Maze Dive screen. The bot moves your real mouse pointer, so don't use the mouse while it runs.
+
+## Stop
+
+- Run `./stop.sh`, ideally bound to a key: System Settings → Keyboard → Shortcuts →
+  Add New → Command or Script → point it at `stop.sh` in this folder.
+- Or press Ctrl+C in the terminal.
+
+## What it does
+
+| Screen | Action |
+|---|---|
+| Maze Dive | Prepare |
+| Quest Preparation | Explore |
+| Battle | Speed to x3; Skip when unlocked, otherwise wait |
+| Victory / Search Results | Next |
+| Select Relic | First relic from `config/relic_priority.yaml` |
+| Select Route | Select Route (the game's default branch) |
+| Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
+| Pop-ups | Clicks "Close" |
+
+It never clicks the top bar (premium currency "+", home, mail, menu) or the bottom bar (Shop, Recruit).
+
+When it meets something it doesn't know (defeat, a new pop-up, relics that aren't in the list) it stops and saves a
+screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
+
+## Files
+
+- `config/settings.yaml`: timings and timeouts
+- `config/relic_priority.yaml`: relic order (edit freely)
+- `templates/`: cropped buttons and titles the bot matches against
+- `reference/`: full screenshots each rule was made from
+- `mlgg/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
+
+Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.

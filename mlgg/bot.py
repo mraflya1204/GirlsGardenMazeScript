@@ -1,0 +1,380 @@
+"""The Maze Dive loop: recognise the current screen and do what the rules say."""
+import logging
+import re
+import time
+from datetime import datetime
+from pathlib import Path
+
+import cv2
+import numpy as np
+import yaml
+
+from . import vision as v
+from .game import Game, GameNotFound
+
+ROOT = Path(__file__).resolve().parent.parent
+STOP_FILE = ROOT / "STOP"
+UNKNOWN_DIR = ROOT / "unknown"
+log = logging.getLogger("mlgg")
+
+
+class Stop(Exception):
+    """Raised to end the bot. `screenshot` says whether to save the current screen."""
+
+    def __init__(self, reason, screenshot=False):
+        super().__init__(reason)
+        self.screenshot = screenshot
+
+
+# ---------------------------------------------------------------- screen recognition
+# (screen name, template that identifies it, where to look for it)
+SCREENS = [
+    ("battle", "hud_battle_turn", (1300, 0, 620, 80)),
+    # Not the big VICTORY title: the MVP's artwork (e.g. a mech) can cover it.
+    ("victory", "btn_battle_report", (300, 840, 560, 162)),
+    ("select_relic", "title_select_relic", (650, 0, 620, 110)),
+    ("select_route", "title_select_route", (650, 0, 620, 110)),
+    ("search_results", "title_search_results", (550, 20, 820, 120)),
+    ("shop", "title_tune_up", (100, 0, 320, 100)),
+    ("maze_dive", "title_maze_dive", (100, 0, 320, 100)),
+    ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
+]
+
+# Places the bot must never click on a given screen (x, y, w, h): premium-currency "+",
+# home/mail/menu, and the bottom navigation bar with Shop and Recruit.
+TOP_BAR = (1030, 0, 890, 100)
+BOTTOM_NAV = (620, 870, 1300, 132)
+FORBIDDEN = {
+    "maze_dive": [TOP_BAR, BOTTOM_NAV],
+    "quest_prep": [TOP_BAR],
+    "popup": [TOP_BAR],
+}
+
+# Battle HUD
+SKIP_REGION = (1700, 55, 220, 80)
+SKIP_BTN = (1809, 93)
+SPEED_REGION = (1480, 55, 150, 80)
+SPEED_BTN = (1553, 93)
+
+# Relic cards: title text region and where to click each card
+RELIC_TITLES = [(290, 200, 440, 45), (792, 200, 440, 45), (1293, 200, 440, 45)]
+RELIC_CLICK = [(460, 340), (963, 340), (1465, 340)]
+
+# Shop
+ORE_REGION = (1660, 55, 170, 50)
+MENU = {"daily": (115, 322), "type_gear": (115, 441), "mining": (115, 560), "artifacts": (115, 679)}
+TYPE_TABS = [("Physical", 412, "gear_tab_physical_active"),
+             ("EN", 625, "gear_tab_en_active"),
+             ("Agile", 838, "gear_tab_agile_active")]
+DAILY_TABS = [("Skill Report I", 412), ("Skill Report II", 625), ("Disk", 838), ("Unit", 1052)]
+TAB_Y = 173
+SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
+LIMIT_REGION = (310, 815, 330, 40)
+FINAL_TOTAL_REGION = (960, 490, 190, 85)
+
+
+def slot_btn_region(i):
+    cx, cy = SLOTS[i]
+    return (cx - 140, cy - 48, 280, 96)
+
+
+def slot_label_region(i):  # the "Purchase" label, top part of a Daily button
+    cx, cy = SLOTS[i]
+    return (cx - 135, cy - 42, 270, 40)
+
+
+def slot_lv_region(i):
+    cx, cy = SLOTS[i]
+    return (505 if cx < 1000 else 1230, cy - 50, 230, 36)
+
+
+def inside(pt, rect):
+    x, y, w, h = rect
+    return x <= pt[0] < x + w and y <= pt[1] < y + h
+
+
+class Bot:
+    def __init__(self, settings: dict, relic_priority: list[str], dry_run=False):
+        self.s = settings
+        self.relics = relic_priority
+        self.dry = dry_run
+        self.game = Game(settings["window_title"], settings["x_display"])
+        self.runs = 0
+        self.ore_log = []
+        self.last_img = None
+        # per-battle state
+        self.speed_clicks = 0
+        self.last_speed_click = 0.0
+
+    # ------------------------------------------------------------ basics
+    def check_stop(self):
+        if STOP_FILE.exists():
+            STOP_FILE.unlink(missing_ok=True)
+            raise Stop("stop key pressed")
+
+    def look(self):
+        self.check_stop()
+        self.last_img = self.game.capture()
+        return self.last_img
+
+    def wait(self, seconds):
+        end = time.time() + seconds
+        while time.time() < end:
+            self.check_stop()
+            time.sleep(min(0.2, max(0.0, end - time.time())))
+
+    def click(self, pt, screen, label):
+        for rect in FORBIDDEN.get(screen, []):
+            if inside(pt, rect):
+                raise Stop(f"refused to click {label} at {pt}: protected area on {screen}", True)
+        if self.dry:
+            log.info("[dry-run] would click %s at %s", label, pt)
+            return
+        log.info("click %s at %s", label, pt)
+        self.game.click(*pt)
+        self.wait(self.s["after_click_wait"])
+
+    def identify(self, img):
+        best, best_score = None, 0.0
+        for name, tpl, region in SCREENS:
+            score, _ = v.match(img, tpl, region)
+            if score > best_score:
+                best, best_score = name, score
+        return best if best_score >= 0.8 else None
+
+    def save_screenshot(self, reason):
+        if self.last_img is None:
+            return None
+        UNKNOWN_DIR.mkdir(exist_ok=True)
+        slug = re.sub(r"[^a-z0-9]+", "-", reason.lower()).strip("-")[:40]
+        path = UNKNOWN_DIR / f"{datetime.now():%Y%m%d-%H%M%S}-{slug}.png"
+        cv2.imwrite(str(path), self.last_img)
+        return path
+
+    def try_close_popup(self, img):
+        pos = v.find_word(img, "close")
+        if pos:
+            self.click(pos, "popup", '"Close"')
+            return True
+        return False
+
+    # ------------------------------------------------------------ screen handlers
+    # Each returns True if it did something (or is correctly waiting), False if its button wasn't found.
+    def on_battle(self, img):
+        unlocked, _ = v.match(img, "btn_skip", SKIP_REGION)
+        locked, _ = v.match(img, "btn_skip_locked", SKIP_REGION)
+        speed_ok, _ = v.match(img, "btn_speed_x3", SPEED_REGION)
+        if speed_ok < 0.75 and self.speed_clicks < 3 and time.time() - self.last_speed_click > 3:
+            self.speed_clicks += 1
+            self.last_speed_click = time.time()
+            self.click(SPEED_BTN, "battle", "speed (not x3)")
+            return True
+        if unlocked > 0.8 and unlocked > locked:
+            self.click(SKIP_BTN, "battle", "Skip")
+        return True  # Skip locked: just wait for the result
+
+    def on_victory(self, img):
+        pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
+        if pos:
+            self.click(pos, "victory", "Next")
+            return True
+        return False
+
+    def on_select_relic(self, img):
+        offered = []
+        for region in RELIC_TITLES:
+            name, _ = v.best_name(v.ocr(img, region), self.relics)
+            offered.append(name)
+        raw = [v.ocr(img, r) for r in RELIC_TITLES]
+        log.info("relics offered: %s", raw)
+        for wanted in self.relics:
+            if wanted in offered:
+                i = offered.index(wanted)
+                self.click(RELIC_CLICK[i], "select_relic", f'relic "{wanted}"')
+                return True
+        raise Stop(f"no relic from the priority list offered ({raw}) — add them to config/relic_priority.yaml", True)
+
+    def on_select_route(self, img):
+        pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
+        if pos:
+            self.click(pos, "select_route", "Select Route")
+            return True
+        return False
+
+    def on_search_results(self, img):
+        pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
+        if not pos:
+            return False
+        ore = v.ocr_int(img, FINAL_TOTAL_REGION)
+        self.runs += 1
+        self.ore_log.append(ore)
+        log.info("=== run %d finished — Tatsumiya Ore final total: %s ===", self.runs, ore)
+        self.click(pos, "search_results", "Next")
+        return True
+
+    def on_maze_dive(self, img):
+        pos = v.find(img, "btn_prepare", (1480, 760, 440, 130), 0.8)
+        if pos:
+            self.click(pos, "maze_dive", "Prepare")
+            return True
+        return False
+
+    def on_quest_prep(self, img):
+        pos = v.find(img, "btn_explore", (1500, 880, 420, 122), 0.8)
+        if pos:
+            self.click(pos, "quest_prep", "Explore")
+            return True
+        return False
+
+    # ------------------------------------------------------------ shop
+    def ore(self, img):
+        return v.ocr_int(img, ORE_REGION)
+
+    def shop_look(self):
+        """Look at the screen, closing pop-ups until the shop is visible again."""
+        for _ in range(10):
+            img = self.look()
+            if self.identify(img) == "shop":
+                return img
+            if not self.try_close_popup(img):
+                self.wait(1.0)
+        raise Stop("left the shop unexpectedly", True)
+
+    def open_menu(self, key):
+        self.click(MENU[key], "shop", f"menu {key}")
+
+    def open_type_tab(self, name, x, active_tpl):
+        for _ in range(3):
+            self.click((x, TAB_Y), "shop", f"tab {name}")
+            img = self.shop_look()
+            if v.match(img, active_tpl, (300, 140, 660, 70))[0] > 0.8:
+                return
+        raise Stop(f"could not switch to the {name} tab", True)
+
+    def upgrade_menu(self, key, n_slots, tabs=True):
+        """Type Gear / Artifacts / Mining: press Use or level-up on each item in order.
+        Returns False once the Ore is gone."""
+        self.open_menu(key)
+        for tab in (TYPE_TABS if tabs else [None]):
+            if tab:
+                self.open_type_tab(*tab)
+            for i in range(n_slots):
+                for _ in range(30):  # a gear can need many presses to go Lv0 -> Lv10
+                    img = self.shop_look()
+                    ore = self.ore(img)
+                    if ore == 0:
+                        return False
+                    b, g, r = v.mean_bgr(img, slot_btn_region(i))
+                    if r < 80 and g > 130 and b > 130:  # teal "Not enough materials"
+                        break
+                    lv = re.search(r"(\d+)\s*/\s*(\d+)", v.ocr(img, slot_lv_region(i), invert=True,
+                                                             whitelist="Lv0123456789/"))
+                    if lv and int(lv.group(1)) >= int(lv.group(2)):
+                        break  # maxed
+                    self.click(SLOTS[i], "shop", f"{key} {tab[0] if tab else ''} item {i + 1} (ore {ore})")
+                    after = self.shop_look()
+                    if self.ore(after) == ore and np.array_equal(
+                            v.crop(after, slot_lv_region(i)), v.crop(img, slot_lv_region(i))):
+                        log.info("item %d didn't change after clicking — moving on", i + 1)
+                        break
+        return True
+
+    def daily(self):
+        self.open_menu("daily")
+        for name, x in DAILY_TABS:
+            self.click((x, TAB_Y), "shop", f"daily tab {name}")
+            for i in range(6):
+                for _ in range(8):
+                    img = self.shop_look()
+                    lim = re.search(r"(\d+)\s*/\s*(\d+)", v.ocr(img, LIMIT_REGION, invert=True))
+                    if lim and int(lim.group(1)) == 0:
+                        log.info("daily limit reached")
+                        return
+                    if self.ore(img) == 0:
+                        return
+                    b, g, r = v.mean_bgr(img, slot_label_region(i))
+                    if not (r > 200 and g < 150):  # not bright pink: can't buy
+                        break
+                    self.click(SLOTS[i], "shop", f"daily {name} item {i + 1}")
+
+    def on_shop(self, img):
+        if self.dry:
+            log.info("[dry-run] shop: ore=%s — would run Type Gear → Artifacts → Mining → Daily → Done",
+                     self.ore(img))
+            return True
+        log.info("shop: %s Ore to spend", self.ore(img))
+        if (self.upgrade_menu("type_gear", 4)
+                and self.upgrade_menu("artifacts", 5)
+                and self.upgrade_menu("mining", 3, tabs=False)):
+            self.daily()
+        img = self.shop_look()
+        pos = v.find(img, "btn_done", (1500, 870, 420, 132), 0.8)
+        if not pos:
+            raise Stop("could not find the Done button", True)
+        self.click(pos, "shop", "Done")
+        return True
+
+    # ------------------------------------------------------------ main loop
+    def run(self):
+        STOP_FILE.unlink(missing_ok=True)
+        self.game.find_window()
+        if not self.dry:
+            self.game.open_input()
+        handlers = {
+            "battle": self.on_battle, "victory": self.on_victory,
+            "select_relic": self.on_select_relic, "select_route": self.on_select_route,
+            "search_results": self.on_search_results, "shop": self.on_shop,
+            "maze_dive": self.on_maze_dive, "quest_prep": self.on_quest_prep,
+        }
+        last_screen, since = None, time.time()
+        idle_since = time.time()
+        last_popup_try = 0.0
+        log.info("bot started%s — press your stop key (or Ctrl+C) to stop", " (dry run)" if self.dry else "")
+        try:
+            while True:
+                img = self.look()
+                screen = self.identify(img)
+                now = time.time()
+                if screen != last_screen:
+                    log.info("screen: %s", screen or "unknown")
+                    if screen == "battle":
+                        self.speed_clicks = 0
+                    last_screen, since, idle_since = screen, now, now
+
+                if screen is None:
+                    if now - last_popup_try > 3 and now - since > 2:
+                        last_popup_try = now
+                        if self.try_close_popup(img):
+                            continue
+                    if now - since > self.s["unknown_timeout"]:
+                        raise Stop("unrecognised screen (defeat, new pop-up, or something new?)", True)
+                else:
+                    acted = handlers[screen](img)
+                    if acted:
+                        idle_since = now
+                    elif now - idle_since > 4 and now - last_popup_try > 3:
+                        last_popup_try = now
+                        self.try_close_popup(img)  # its button may be hidden behind a pop-up
+                    limit = self.s["battle_timeout"] if screen == "battle" else self.s["stuck_timeout"]
+                    if screen != "shop" and now - since > limit:
+                        raise Stop(f"stuck on {screen} for {int(now - since)}s", True)
+                    if screen == "shop":
+                        since = time.time()
+                self.wait(self.s["poll_interval"] if not self.dry else 2.0)
+        except Stop as stop:
+            path = self.save_screenshot(str(stop)) if stop.screenshot else None
+            log.info("STOPPED: %s%s", stop, f" — screenshot: {path}" if path else "")
+        except KeyboardInterrupt:
+            log.info("STOPPED: Ctrl+C")
+        except GameNotFound as err:
+            log.info("STOPPED: %s", err)
+        finally:
+            self.game.close()
+            got = [o for o in self.ore_log if o is not None]
+            log.info("runs completed: %d, Tatsumiya Ore earned: %d", self.runs, sum(got))
+
+
+def load_config():
+    settings = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text())
+    relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
+    return settings, relics

@@ -1,0 +1,99 @@
+"""Talking to the game: find its window, capture it, and click it.
+
+Capture uses Xlib on the game's XWayland window (works even under KDE Wayland).
+Input uses a virtual absolute-pointer device created through /dev/uinput, because
+KWin ignores X11 synthetic input (xdotool) on Wayland.
+"""
+import os
+import subprocess
+import time
+
+import cv2
+import numpy as np
+from evdev import AbsInfo, UInput, ecodes as e
+from Xlib import X, display
+
+# All coordinates in this project are in "reference space": the game window at 1920x1002,
+# which is the size every screenshot in reference/ and templates/ was taken at.
+REF_W, REF_H = 1920, 1002
+ABS_MAX = 32767
+
+
+class GameNotFound(RuntimeError):
+    pass
+
+
+class Game:
+    def __init__(self, title: str, x_display: str = ":0"):
+        self.title = title
+        self.env = {**os.environ, "DISPLAY": x_display}
+        self.dpy = display.Display(x_display)
+        self.root = self.dpy.screen().root
+        rg = self.root.get_geometry()
+        self.desk_w, self.desk_h = rg.width, rg.height
+        self.win = None
+        self.ui = None
+
+    # ---------- window ----------
+    def find_window(self):
+        out = subprocess.run(["xdotool", "search", "--name", self.title],
+                             capture_output=True, text=True, env=self.env).stdout.split()
+        if not out:
+            raise GameNotFound(f'No window titled "{self.title}" — is the game running?')
+        self.win = self.dpy.create_resource_object("window", int(out[0]))
+        return self.win
+
+    def _geometry(self):
+        g = self.win.get_geometry()
+        pos = self.win.translate_coords(self.root, 0, 0)  # window origin in root coords (negated)
+        return -pos.x, -pos.y, g.width, g.height
+
+    def capture(self) -> np.ndarray:
+        """Return the game window as a BGR image resized to reference space."""
+        if self.win is None:
+            self.find_window()
+        try:
+            _, _, w, h = self._geometry()
+            raw = self.win.get_image(0, 0, w, h, X.ZPixmap, 0xFFFFFFFF)
+        except Exception:
+            self.win = None  # window was recreated; find it again next time
+            raise
+        img = np.frombuffer(raw.data, np.uint8).reshape(h, w, 4)[:, :, :3].copy()
+        if (w, h) != (REF_W, REF_H):
+            img = cv2.resize(img, (REF_W, REF_H), interpolation=cv2.INTER_AREA)
+        return img
+
+    # ---------- input ----------
+    def open_input(self):
+        cap = {
+            e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE],
+            e.EV_REL: [e.REL_WHEEL],
+            e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, ABS_MAX, 0, 0, 0)),
+                       (e.ABS_Y, AbsInfo(0, 0, ABS_MAX, 0, 0, 0))],
+        }
+        self.ui = UInput(cap, name="mlgg-virtual-tablet", vendor=0x1234, product=0x5678)
+        time.sleep(2.0)  # give KWin time to register the new device
+
+    def close(self):
+        if self.ui:
+            self.ui.close()
+            self.ui = None
+
+    def _move_screen(self, sx, sy):
+        self.ui.write(e.EV_ABS, e.ABS_X, round(sx / (self.desk_w - 1) * ABS_MAX))
+        self.ui.write(e.EV_ABS, e.ABS_Y, round(sy / (self.desk_h - 1) * ABS_MAX))
+        self.ui.syn()
+
+    def click(self, x, y):
+        """Click at reference-space (x, y) inside the game window."""
+        wx, wy, w, h = self._geometry()
+        sx = wx + x * w / REF_W
+        sy = wy + y * h / REF_H
+        # Unity only registers the press after the pointer has hovered the button.
+        for dx in (-20, -10, 0):
+            self._move_screen(sx + dx, sy)
+            time.sleep(0.08)
+        time.sleep(0.3)
+        self.ui.write(e.EV_KEY, e.BTN_LEFT, 1); self.ui.syn()
+        time.sleep(0.12)
+        self.ui.write(e.EV_KEY, e.BTN_LEFT, 0); self.ui.syn()

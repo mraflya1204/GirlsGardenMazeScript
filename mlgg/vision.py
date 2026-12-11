@@ -1,0 +1,100 @@
+"""Seeing the game: template matching, colour checks and OCR."""
+import difflib
+import re
+from pathlib import Path
+
+import cv2
+import numpy as np
+import pytesseract
+
+TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
+_cache: dict[str, np.ndarray] = {}
+
+
+def template(name: str) -> np.ndarray:
+    if name not in _cache:
+        img = cv2.imread(str(TEMPLATE_DIR / f"{name}.png"))
+        if img is None:
+            raise FileNotFoundError(TEMPLATE_DIR / f"{name}.png")
+        _cache[name] = img
+    return _cache[name]
+
+
+def crop(img, region):
+    x, y, w, h = region
+    return img[y:y + h, x:x + w]
+
+
+def find(img, name, region=None, threshold=0.85):
+    """Find a template. Returns (x, y) of its centre in full-image coords, or None."""
+    score, pos = match(img, name, region)
+    return pos if score >= threshold else None
+
+
+def match(img, name, region=None):
+    """Best match score (0..1) and centre position of a template."""
+    tpl = template(name)
+    ox, oy = 0, 0
+    hay = img
+    if region:
+        ox, oy = region[0], region[1]
+        hay = crop(img, region)
+    if hay.shape[0] < tpl.shape[0] or hay.shape[1] < tpl.shape[1]:
+        return 0.0, None
+    res = cv2.matchTemplate(hay, tpl, cv2.TM_CCOEFF_NORMED)
+    _, score, _, loc = cv2.minMaxLoc(res)
+    th, tw = tpl.shape[:2]
+    return float(score), (ox + loc[0] + tw // 2, oy + loc[1] + th // 2)
+
+
+def mean_bgr(img, region):
+    return crop(img, region).reshape(-1, 3).mean(0)
+
+
+def mean_brightness(img, region):
+    return float(cv2.cvtColor(crop(img, region), cv2.COLOR_BGR2GRAY).mean())
+
+
+def ocr(img, region, invert=False, whitelist=None, psm=7) -> str:
+    g = cv2.cvtColor(crop(img, region), cv2.COLOR_BGR2GRAY)
+    g = cv2.resize(g, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
+    _, b = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+    if invert:
+        b = 255 - b
+    cfg = f"--psm {psm}" + (f" -c tessedit_char_whitelist={whitelist}" if whitelist else "")
+    return pytesseract.image_to_string(b, config=cfg).strip()
+
+
+def ocr_int(img, region, invert=False):
+    txt = ocr(img, region, invert=invert, whitelist="0123456789,")
+    digits = re.sub(r"\D", "", txt)
+    return int(digits) if digits else None
+
+
+def find_word(img, word, min_ratio=0.8):
+    """Find a word anywhere on screen with OCR. Returns its centre or None."""
+    data = pytesseract.image_to_data(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), config="--psm 11",
+                                     output_type=pytesseract.Output.DICT)
+    best, pos = 0.0, None
+    for i, txt in enumerate(data["text"]):
+        t = re.sub(r"[^a-z]", "", txt.lower())
+        if not t:
+            continue
+        r = difflib.SequenceMatcher(None, t, word.lower()).ratio()
+        if r > best:
+            best = r
+            pos = (data["left"][i] + data["width"][i] // 2, data["top"][i] + data["height"][i] // 2)
+    return pos if best >= min_ratio else None
+
+
+def best_name(text, names, min_ratio=0.75):
+    """Fuzzy-match OCR text against a list of names. Returns (name, ratio) or (None, best)."""
+    t = re.sub(r"[^a-z ]", "", text.lower()).strip()
+    best, best_r = None, 0.0
+    for n in names:
+        r = difflib.SequenceMatcher(None, t, n.lower()).ratio()
+        # OCR often appends junk after the title; also compare against the same-length prefix
+        r = max(r, difflib.SequenceMatcher(None, t[:len(n)], n.lower()).ratio())
+        if r > best_r:
+            best, best_r = n, r
+    return (best, best_r) if best_r >= min_ratio else (None, best_r)

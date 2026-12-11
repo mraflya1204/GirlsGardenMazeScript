@@ -1,0 +1,10 @@
+# General bot settings. Relic order lives in relic_priority.yaml.
+window_title: "MUV-LUV GIRLS GARDEN X"
+x_display: ":0"
+
+poll_interval: 1.0        # seconds between screen checks
+after_click_wait: 1.0     # seconds to wait after a click before looking again
+
+battle_timeout: 600       # stop if one battle lasts longer than this (seconds)
+stuck_timeout: 60         # stop if any other screen doesn't change for this long
+unknown_timeout: 15       # stop if the screen is unrecognised for this long (after trying "Close")

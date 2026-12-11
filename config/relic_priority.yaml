@@ -1,0 +1,12 @@
+# Relic pick order on the SELECT RELIC screen: first match wins.
+# Names are matched against the card title text (case- and typo-tolerant).
+# If none of the offered relics is listed, the bot stops and saves a screenshot.
+priority:
+  - Worm Crush
+  - Life Force
+  - Vital Core
+  - Explosion
+  - Absolute Force
+  - Power Force
+  - Double Strike
+  - Energy Cell
