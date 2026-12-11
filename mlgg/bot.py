@@ -1,4 +1,5 @@
 """The Maze Dive loop: recognise the current screen and do what the rules say."""
+import difflib
 import logging
 import re
 import time
@@ -42,6 +43,7 @@ SCREENS = [
     ("support_select", "title_support_select", (850, 200, 680, 130)),
     ("select_helper", "title_select_helper", (100, 0, 400, 100)),
     ("mid_shop", "title_mid_shop", (60, 640, 480, 150)),  # "Choose a Relic to purchase for Ore"
+    ("helper_list", "btn_join", (580, 140, 1300, 740)),   # helper cards with Join buttons
 ]
 
 # Dialogs drawn over another screen; checked before SCREENS.
@@ -52,6 +54,16 @@ OVERLAYS = [
 # "Select type for Support" cards (after a boss battle that isn't the last)
 SUPPORT_TITLES = [(700, 386, 240, 36), (1070, 386, 240, 36), (1440, 386, 240, 36)]
 SUPPORT_CLICK = [(810, 540), (1180, 540), (1550, 540)]
+
+# Helper list (cards with Join), relative to each Join button's centre
+HELPER_VIEW = (580, 140, 1300, 740)
+HELPER_VIEW_TOP = 150                       # a card's title must be below this to be read
+HELPER_TITLE = (-465, -192, 630, 46)
+HELPER_OWNER = (-150, -124, 300, 40)
+HELPER_BADGE = (-460, -60, 110, 110)
+HELPER_SCROLL_AT = (1225, 500)
+HELPER_SCROLL_NOTCHES = 30                  # ~165 px: every card is fully visible on some page
+HELPER_MAX_PAGES = 20
 
 # "Select Helper" formation screen (after Join)
 FORMATION_REGION = (100, 575, 870, 290)     # the 6 slots, front row then back row
@@ -123,10 +135,11 @@ def inside(pt, rect):
 
 class Bot:
     def __init__(self, settings: dict, relic_priority: list[str], support_priority: list[str],
-                 dry_run=False):
+                 helper_priority: list[dict], dry_run=False):
         self.s = settings
         self.relics = relic_priority
         self.supports = support_priority
+        self.helpers = helper_priority
         self.dry = dry_run
         self.game = Game(settings["window_title"], settings["x_display"])
         self.runs = 0
@@ -315,6 +328,81 @@ class Bot:
             self.click(pos, "mid_shop", "Leave")
             return True
         return False
+
+    # ------------------------------------------------------------ helper list (Join)
+    @staticmethod
+    def _similar(text, wanted):
+        a = re.sub(r"[^a-z0-9]", "", text.lower())
+        b = re.sub(r"[^a-z0-9]", "", wanted.lower())
+        if not a or not b:
+            return 0.0
+        r = difflib.SequenceMatcher(None, a, b).ratio()
+        return max(r, difflib.SequenceMatcher(None, a[:len(b)], b).ratio())  # ignore trailing OCR junk
+
+    def helper_cards(self, img):
+        """Fully visible helper cards: (join position, title, owner, is_lr)."""
+        cards = []
+        for jx, jy in v.find_all(img, "btn_join", HELPER_VIEW, 0.85):
+            if jy + HELPER_TITLE[1] < HELPER_VIEW_TOP:
+                continue  # title scrolled out of view
+            rel = lambda r: (jx + r[0], jy + r[1], r[2], r[3])
+            cards.append(((jx, jy), v.ocr(img, rel(HELPER_TITLE)), v.ocr(img, rel(HELPER_OWNER)),
+                          v.match(img, "badge_lr", rel(HELPER_BADGE))[0] >= 0.8))
+        return cards
+
+    def helper_rank(self, title, owner, is_lr):
+        """Index of the first priority entry this card matches, or None."""
+        for i, want in enumerate(self.helpers):
+            if self._similar(title, want["title"]) < 0.8 or self._similar(owner, want["owner"]) < 0.8:
+                continue
+            if str(want.get("rarity", "")).upper() == "LR" and not is_lr:
+                continue
+            return i
+        return None
+
+    def helper_pages(self):
+        """Scroll from the top of the list to the bottom, yielding each page's image."""
+        self.game.scroll(*HELPER_SCROLL_AT, 150)  # to the top
+        self.wait(1.5)
+        img = self.look()
+        for _ in range(HELPER_MAX_PAGES):
+            yield img
+            before = v.crop(img, HELPER_VIEW).astype(np.int16)
+            self.game.scroll(*HELPER_SCROLL_AT, -HELPER_SCROLL_NOTCHES)
+            self.wait(1.2)
+            img = self.look()
+            if np.abs(v.crop(img, HELPER_VIEW).astype(np.int16) - before).mean() < 1.0:
+                return  # the list didn't move: bottom reached
+
+    def on_helper_list(self, img):
+        """Pick the best helper from config/helper_priority.yaml (whole list checked), else Leave."""
+        if self.dry:
+            for pos, title, owner, lr in self.helper_cards(img):
+                log.info("[dry-run] helper %r by %r%s -> rank %s", title, owner, " (LR)" if lr else "",
+                         self.helper_rank(title, owner, lr))
+            return True
+        best = None
+        for img in self.helper_pages():  # pass 1: find the best rank anywhere in the list
+            for pos, title, owner, lr in self.helper_cards(img):
+                rank = self.helper_rank(title, owner, lr)
+                if rank is not None and (best is None or rank < best):
+                    best = rank
+            if best == 0:
+                break
+        if best is None:
+            pos = v.find(self.look(), "btn_leave_support", (1550, 870, 370, 130), 0.8)
+            if not pos:
+                return False
+            log.info("no wanted helper in the list — leaving")
+            self.click(pos, "helper_list", "Leave")
+            return True
+        want = self.helpers[best]
+        for img in self.helper_pages():  # pass 2: go back to it and Join
+            for pos, title, owner, lr in self.helper_cards(img):
+                if self.helper_rank(title, owner, lr) == best:
+                    self.click(pos, "helper_list", f"Join {want['title']} by {want['owner']}")
+                    return True
+        raise Stop(f"found {want['title']} by {want['owner']} but lost it while scrolling back", True)
 
     def on_select_helper(self, img):
         """Place the rented SUPPORT unit into an empty formation slot, then OK."""
@@ -531,6 +619,7 @@ class Bot:
             "support_select": self.on_support_select,
             "select_helper": self.on_select_helper,
             "mid_shop": self.on_mid_shop,
+            "helper_list": self.on_helper_list,
             "exit_dialog": self.on_exit_dialog,
         }
         last_screen, since = None, time.time()
@@ -599,4 +688,5 @@ def load_config():
     settings = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text())
     relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
     supports = yaml.safe_load((ROOT / "config" / "support_priority.yaml").read_text())["priority"]
-    return settings, relics, supports
+    helpers = yaml.safe_load((ROOT / "config" / "helper_priority.yaml").read_text())["priority"]
+    return settings, relics, supports, helpers

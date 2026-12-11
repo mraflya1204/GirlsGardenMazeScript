@@ -30,6 +30,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
 | Select type for Support (after a mid-maze boss) | First type from `config/support_priority.yaml` (Physical, Cute); Leave if none |
 | Mid-maze relic shop ("Choose a Relic to purchase for Ore") | Leave (never buys) |
+| Helper list (Join buttons) | Scrolls the whole list; Joins the best match from `config/helper_priority.yaml` (True Childhood Friend, LR, by Shiibi); Leave if none |
 | Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first), then OK |
 | Pop-ups | Clicks "Close" |
 
@@ -47,6 +48,7 @@ screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 - `config/settings.yaml`: timings and timeouts
 - `config/relic_priority.yaml`: relic order (edit freely)
 - `config/support_priority.yaml`: support type order (edit freely)
+- `config/helper_priority.yaml`: which helpers to Join (card title, owner, rarity)
 - `templates/`: cropped buttons and titles the bot matches against
 - `reference/`: full screenshots each rule was made from
 - `mlgg/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)

@@ -21,8 +21,8 @@ def main():
         datefmt="%H:%M:%S",
         handlers=[logging.StreamHandler(), logging.FileHandler(ROOT / "logs" / "bot.log")],
     )
-    settings, relics, supports = load_config()
-    Bot(settings, relics, supports, dry_run=args.dry_run).run()
+    settings, relics, supports, helpers = load_config()
+    Bot(settings, relics, supports, helpers, dry_run=args.dry_run).run()
 
 
 if __name__ == "__main__":

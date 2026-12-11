@@ -107,6 +107,19 @@ class Game:
         self.ui.write(e.EV_ABS, e.ABS_Y, round(sy / (self.desk_h - 1) * ABS_MAX))
         self.ui.syn()
 
+    def scroll(self, x, y, notches) -> bool:
+        """Mouse-wheel at reference-space (x, y): negative notches scroll down."""
+        wx, wy, w, h = self._geometry()
+        self._move_screen(wx + x * w / REF_W, wy + y * h / REF_H)
+        time.sleep(0.3)
+        if not self.pointer_on_game():
+            return False
+        step = -1 if notches < 0 else 1
+        for _ in range(abs(notches)):
+            self.ui.write(e.EV_REL, e.REL_WHEEL, step); self.ui.syn()
+            time.sleep(0.08)
+        return True
+
     def pointer_on_game(self) -> bool:
         """True if the X server says the pointer is over the game window. When another
         (Wayland) window covers that spot, XWayland doesn't see the pointer there."""
