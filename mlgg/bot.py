@@ -39,7 +39,12 @@ SCREENS = [
     ("maze_dive", "title_maze_dive", (100, 0, 320, 100)),
     ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
     ("loading", "sys_loading", (760, 300, 400, 400)),  # "ZG" logo, as the JP tool's Sys_Loading
+    ("support_select", "title_support_select", (850, 200, 680, 130)),
 ]
+
+# "Select type for Support" cards (after a boss battle that isn't the last)
+SUPPORT_TITLES = [(700, 386, 240, 36), (1070, 386, 240, 36), (1440, 386, 240, 36)]
+SUPPORT_CLICK = [(810, 540), (1180, 540), (1550, 540)]
 
 # Places the bot must never click on a given screen (x, y, w, h): premium-currency "+",
 # home/mail/menu, and the bottom navigation bar with Shop and Recruit.
@@ -101,9 +106,11 @@ def inside(pt, rect):
 
 
 class Bot:
-    def __init__(self, settings: dict, relic_priority: list[str], dry_run=False):
+    def __init__(self, settings: dict, relic_priority: list[str], support_priority: list[str],
+                 dry_run=False):
         self.s = settings
         self.relics = relic_priority
+        self.supports = support_priority
         self.dry = dry_run
         self.game = Game(settings["window_title"], settings["x_display"])
         self.runs = 0
@@ -259,6 +266,21 @@ class Bot:
                 if abs(tag[0] - marker[0]) < ROUTE_COLUMN_HALF_WIDTH:
                     return (tag[0], tag[1] + 100), kind
         return None  # no battle on offer (e.g. only the boss): keep the game's default
+
+    def on_support_select(self, img):
+        raw = [v.ocr(img, r) for r in SUPPORT_TITLES]
+        offered = []
+        for text in raw:
+            cleaned = re.sub(r"type", "", text.lower())  # "PHYSICAL TYPE" -> "physical"
+            offered.append(v.best_name(cleaned, self.supports)[0])
+        log.info("support types offered: %s", raw)
+        for wanted in self.supports:
+            if wanted in offered:
+                i = offered.index(wanted)
+                self.click(SUPPORT_CLICK[i], "support_select", f'support type "{wanted}"')
+                return True
+        raise Stop(f"no support type from the priority list offered ({raw}) — "
+                   "edit config/support_priority.yaml", True)
 
     def on_select_route(self, img):
         pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
@@ -419,6 +441,7 @@ class Bot:
             "search_results": self.on_search_results, "shop": self.on_shop,
             "maze_dive": self.on_maze_dive, "quest_prep": self.on_quest_prep,
             "loading": lambda img: True,  # just wait
+            "support_select": self.on_support_select,
         }
         last_screen, since = None, time.time()
         idle_since = time.time()
@@ -485,4 +508,5 @@ class Bot:
 def load_config():
     settings = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text())
     relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
-    return settings, relics
+    supports = yaml.safe_load((ROOT / "config" / "support_priority.yaml").read_text())["priority"]
+    return settings, relics, supports

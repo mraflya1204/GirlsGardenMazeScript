@@ -28,6 +28,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Select Relic | First relic from `config/relic_priority.yaml` |
 | Select Route | In the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
 | Shop (Tune-up) | Type Gear (Physical → EN → Agile) → Artifacts → Mining → Daily → Done; straight to Done when Ore is 0 |
+| Select type for Support (after a mid-maze boss) | First type from `config/support_priority.yaml` (Physical, Cute) |
 | Pop-ups | Clicks "Close" |
 
 Loading screens (the "ZG" logo) are waited out. If another window covers the game, the bot pauses
@@ -43,6 +44,7 @@ screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 
 - `config/settings.yaml`: timings and timeouts
 - `config/relic_priority.yaml`: relic order (edit freely)
+- `config/support_priority.yaml`: support type order (edit freely)
 - `templates/`: cropped buttons and titles the bot matches against
 - `reference/`: full screenshots each rule was made from
 - `mlgg/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
