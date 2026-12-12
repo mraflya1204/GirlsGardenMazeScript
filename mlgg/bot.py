@@ -615,6 +615,17 @@ class Bot:
         txt = re.sub(r"[^0-9]", "", v.ocr(img, AREA_DIGITS, whitelist="0123456789"))
         return int(txt) if txt else None
 
+    def read_area_change(self, area, timeout=3.0):
+        """The start area once it differs from `area` (the game can redraw it late), or None."""
+        deadline = time.time() + timeout
+        while True:
+            new = self.start_area(self.look())
+            if new is not None and new > area:
+                return new
+            if time.time() > deadline:
+                return None
+            self.wait(0.3)
+
     def raise_start_area(self, img):
         """Press the right arrow until the start area is AREA_STEP higher (or won't go higher)."""
         start = self.start_area(img)
@@ -624,8 +635,12 @@ class Bot:
         log.info("raising the start area %d -> %d", start, target)
         while area < target:
             self.click(AREA_RIGHT, "maze_dive", f"start area arrow (now {area})")
-            new = self.start_area(self.look())
-            if new is None or new <= area:
+            new = self.read_area_change(area)
+            if new is None:
+                # Maybe the press didn't register: try once more before giving up.
+                self.click(AREA_RIGHT, "maze_dive", f"start area arrow again (still {area})")
+                new = self.read_area_change(area)
+            if new is None:
                 log.info("the start area won't go above %s — keeping it", area)
                 break
             area = new
