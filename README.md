@@ -44,7 +44,7 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Select type for Support (after a mid-maze boss) | The type (or attribute) of the first unit in `config/support.yaml` that's on offer (now Physical / Cute); Leave if none |
 | Mid-maze relic shop ("Choose a Relic to purchase for Ore") | Leave (never buys) |
 | Helper list (Join buttons) | Checks the first 4 cards (no scrolling); Joins the first unit from `config/support.yaml` by name, owner and rarity (now True Childhood Friend, LR, by Shiibi); Leave if none |
-| Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first); if none, in place of the same character on the team (matched by colours; stops if unsure). Then OK |
+| Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first); if none, in place of the same character on the team (matched by colours; stops if two look alike). If there is no empty slot and nobody matches, OK without placing it. Then OK |
 | Pop-ups | Clicks "Close" |
 
 Right before every press the bot re-checks the screen; if it changed during the hover, the click is cancelled

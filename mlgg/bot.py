@@ -479,7 +479,9 @@ class Bot:
 
     def identical_slot(self, img, support):
         """The formation slot holding the same character as the SUPPORT unit, judged by
-        colour (different card art of one character keeps hair/eye colours). None if unsure."""
+        colour (different card art of one character keeps hair/eye colours).
+        Returns (slot, unsure): slot is None with unsure=False when no character matches,
+        and with unsure=True when two slots look alike (don't guess)."""
         cx, cy = support[0] + SUPPORT_CARD_OFFSET[0], support[1] + SUPPORT_CARD_OFFSET[1]
         target = self._color_profile(img[cy - 75:cy + 20, cx - 45:cx + 60])
         scores = []
@@ -492,10 +494,10 @@ class Bot:
         scores.sort(reverse=True)
         log.info("identical-character scores: %s", [round(s, 2) for s, _ in scores])
         if not scores or scores[0][0] < 0.4:
-            return None
+            return None, False
         if len(scores) > 1 and scores[0][0] < 3 * scores[1][0]:
-            return None  # two slots look alike: don't guess
-        return scores[0][1]
+            return None, True  # two slots look alike: don't guess
+        return scores[0][1], False
 
     def place_support(self, slot, support, label):
         """Click a formation slot, then the SUPPORT unit. True if that slot changed."""
@@ -539,7 +541,14 @@ class Bot:
                          "trying the slot with the same character")
                 img = self.look()
         if not placed:
-            same = self.identical_slot(img, support)
+            same, unsure = self.identical_slot(img, support)
+            if not same and not unsure and not empties:
+                # No empty slot and the support unit isn't anyone on the team: keep the team.
+                log.info("no empty slot and nobody on the team matches the support unit — "
+                         "OK without it")
+                self.helper_placed_at = time.time()
+                self.click(ok, "select_helper", "OK")
+                return True
             if not same:
                 raise Stop("Select Helper: no empty slot and no clear match for the same "
                            "character on the team", True)
