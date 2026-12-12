@@ -2,9 +2,19 @@
 # Names are matched against the card title text (case- and typo-tolerant).
 # If none of the offered relics is listed, the bot stops and saves a screenshot.
 priority:
+  - Omega Mineral
   - Silent Device
+  - Battle Sync
+  - Energy Link
+  - Enigma Sphere
+  - Eraser
+  - Elite Boost
   - Worm Crush
   - Gravion
+  - Boost Gear
+  - Phase Shift
+  - Neo Regen
+  - Life Shell
   - Life Force
   - Omega Gate
   - Vital Core
@@ -12,8 +22,12 @@ priority:
   - Resonance Core
   - Absolute Force
   - Inferno
+  - Curse Coil
+  - Nega Shift
   - Power Force
+  - Hull Shield
   - Death Code
   - Void Armor
   - Double Strike
   - Energy Cell
+  - Restore
