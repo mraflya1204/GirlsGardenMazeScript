@@ -1,10 +1,12 @@
 # Support units to rent after a boss battle, best first (also editable in the window: Settings > Support).
+#   borrow:    false to never rent one: Leave on "Select type/attribute for Support"
 #   name:      the unit's card title in the helper list (the blue bar), e.g. True Childhood Friend
 #   owner:     the player renting it out (grey bar); leave empty to accept any owner
 #   rarity:    LR to require the LR badge, or empty for any
 #   type:      Physical, EN or Agile        -> picked on "Select type for Support"
 #   attribute: Cute, Aggressive, Smart, Shy -> picked on "Select attribute for Support"
 # Only the first 4 helper cards are checked. If no unit matches, the bot presses Leave.
+borrow: true
 units:
   - name: True Childhood Friend
     owner: Shiibi

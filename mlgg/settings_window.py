@@ -82,16 +82,20 @@ def write_shop(rows):
     path.write_text("\n".join(out) + "\n")
 
 
+def read_borrow():
+    return yaml.safe_load((CONFIG / "support.yaml").read_text()).get("borrow", True) is not False
+
+
 def read_units():
-    units = yaml.safe_load((CONFIG / "support.yaml").read_text())["units"] or []
+    units = yaml.safe_load((CONFIG / "support.yaml").read_text()).get("units") or []
     return [{"name": u.get("name") or "", "owner": u.get("owner") or "",
              "rarity": (u.get("rarity") or "Any"), "type": u.get("type") or TYPES[0],
              "attribute": u.get("attribute") or ATTRIBUTES[0]} for u in units]
 
 
-def write_units(units):
+def write_units(units, borrow=True):
     path = CONFIG / "support.yaml"
-    out = [header(path) + "units:"]
+    out = [header(path) + f"borrow: {'true' if borrow else 'false'}", "units:"]
     for u in units:
         out.append(f"  - name: {q(u['name'])}")
         out.append(f"    owner: {q(u['owner'])}" if u["owner"] else "    owner:")
@@ -188,8 +192,8 @@ class SettingsWindow:
         self.app = app
         self.top = tk.Toplevel(app.root, bg=g.BG)
         self.top.title("MLGG · Settings")
-        self.top.geometry("700x560")
-        self.top.minsize(600, 480)
+        self.top.geometry("700x620")
+        self.top.minsize(600, 560)
         sans = g.pick_font(self.top, "Noto Sans", "Cantarell", "DejaVu Sans")
         self.f_body, self.f_small = (sans, 10), (sans, 9)
         self.f_btn, self.f_head = (sans, 10, "bold"), (sans, 13, "bold")
@@ -197,6 +201,7 @@ class SettingsWindow:
         self.relics = read_relics()
         self.shop = read_shop()
         self.units = read_units()
+        self.borrow = read_borrow()
         self.step = tk.IntVar(value=read_step())
 
         # Section switcher
@@ -367,9 +372,14 @@ class SettingsWindow:
     # ------------------------------------------------------------ support
     def build_support(self):
         page = tk.Frame(self.body, bg=g.SURFACE)
+        self.borrow_lbl = tk.Label(page, font=self.f_btn, bg=g.SURFACE, cursor="hand2", anchor="w")
+        self.borrow_lbl.pack(fill="x", pady=(0, 6))
+        self.borrow_lbl.bind("<Button-1>", lambda _: self.borrow_toggle())
+        self.borrow_draw()
         self.hint(page, "Support units to rent after a boss, best first. The bot picks the unit's type "
                         "on \"Select type\", its attribute on \"Select attribute\", then joins it by name "
-                        "(the card title) from the first 4 helpers. No match: Leave.")
+                        "(the card title) from the first 4 helpers. No match: Leave. With borrowing off, "
+                        "it always presses Leave there.")
         form = tk.Frame(page, bg=g.SURFACE)
         form.pack(side="bottom", fill="x", pady=(10, 0))
         self.u_name, self.u_owner = entry(form, self.f_body, 30), entry(form, self.f_body, 18)
@@ -400,6 +410,16 @@ class SettingsWindow:
             small_button(side, text, cmd, self.f_btn).pack(fill="x", pady=(0, 6))
         self.unit_fill(0 if self.units else None)
         return page
+
+    def borrow_draw(self):
+        on = self.borrow
+        self.borrow_lbl.config(text=("◉  " if on else "○  ") + "Borrow a support unit after boss battles"
+                               + ("" if on else "   (off: always Leave)"),
+                               fg=g.TEXT if on else g.AMBER)
+
+    def borrow_toggle(self):
+        self.borrow = not self.borrow
+        self.borrow_draw()
 
     def unit_fill(self, select=None):
         self.unit_lb.delete(0, "end")
@@ -496,7 +516,7 @@ class SettingsWindow:
             return
         write_relics(self.relics)
         write_shop(self.shop)
-        write_units(self.units)
+        write_units(self.units, self.borrow)
         write_step(step)
         try:  # the bot checks these the same way when it starts
             from .bot import load_config

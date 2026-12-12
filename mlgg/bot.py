@@ -387,7 +387,15 @@ class Bot:
 
     def on_support_select(self, img):
         """Type cards (Physical/EN/Agile) or attribute cards (Cute, …), one to three of them,
-        laid out differently by count: find the wanted names anywhere in the card-title row."""
+        laid out differently by count: find the wanted names anywhere in the card-title row.
+        With borrowing switched off (support.yaml borrow: false), straight to Leave."""
+        if not self.s.get("borrow_support", True):
+            pos = v.find(img, "btn_leave_support", (1550, 870, 370, 130), 0.8)
+            if not pos:
+                return False
+            log.info("support borrowing is switched off — leaving")
+            self.click(pos, "support_select", "Leave")
+            return True
         found = v.find_words(img, SUPPORT_TITLE_ROW, self.supports)
         log.info("support options found: %s", {k: bool(b) for k, b in found.items()})
         for wanted in self.supports:
@@ -959,7 +967,8 @@ SUPPORT_ATTRIBUTES = ("Cute", "Aggressive", "Smart", "Shy")
 def load_config():
     settings = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text())
     relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
-    supports, helpers = load_support_units()
+    supports, helpers, borrow = load_support_units()
+    settings["borrow_support"] = borrow
     settings["shop_order"] = load_shop_order()
     return settings, relics, supports, helpers
 
@@ -969,7 +978,9 @@ def load_support_units():
     - the cards to pick on "Select type/attribute for Support": each unit's type and
       attribute, in list order (Physical, Cute, …), and
     - the helpers to Join: each unit's name (card title), owner and rarity."""
-    units = yaml.safe_load((ROOT / "config" / "support.yaml").read_text())["units"] or []
+    data = yaml.safe_load((ROOT / "config" / "support.yaml").read_text())
+    borrow = data.get("borrow", True) is not False
+    units = data.get("units") or []
     supports, helpers = [], []
     for u in units:
         if not u.get("name"):
@@ -984,7 +995,7 @@ def load_support_units():
                 supports.append(card)
         helpers.append({"title": u["name"], "owner": u.get("owner") or "",
                         "rarity": u.get("rarity") or ""})
-    return supports, helpers
+    return supports, helpers, borrow
 
 
 def load_shop_order():
