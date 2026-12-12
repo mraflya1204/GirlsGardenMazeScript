@@ -397,8 +397,14 @@ class Bot:
 
     def event_selected(self, img):
         marker = v.find(img, "route_select_marker", ROUTE_MAP_REGION, 0.8)
-        return bool(marker) and any(self.is_selected(t, marker)
-                                    for t in self.column_tags(img, "tag_event", marker))
+        if not marker:
+            return False
+        tags = self.column_tags(img, "tag_event", marker)
+        # The ▼SELECT▼ marker can stay over the column's top node, so the "SELECT" badge drawn
+        # on the node itself (and only on the selected one) also counts.
+        return any(self.is_selected(t, marker)
+                   or v.find(img, "route_node_select_badge", (t[0] - 80, t[1] + 30, 320, 180), 0.85)
+                   for t in tags)
 
     def on_event_choice(self, img):
         """An event's choices: always the top one (e.g. "Take it" over "Leave")."""
