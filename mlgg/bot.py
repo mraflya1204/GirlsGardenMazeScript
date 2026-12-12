@@ -51,6 +51,9 @@ SCREENS = [
     ("select_helper", "title_select_helper", (100, 0, 400, 100)),
     ("mid_shop", "title_mid_shop", (60, 640, 480, 150)),  # "Choose a Relic to purchase for Ore"
     ("helper_list", "btn_join", (580, 140, 1300, 740)),   # helper cards with Join buttons
+    # An event's outcome ("We find 1 Relic…") with Next: the striped right end of its blue
+    # title bar, the same whatever the event's name.
+    ("event_result", "title_event_result", (1200, 240, 720, 160)),
 ]
 
 # Dialogs drawn over another screen; checked before SCREENS.
@@ -709,6 +712,13 @@ class Bot:
         self.click(pos, "select_route", "Select Route")
         return True
 
+    def on_event_result(self, img):
+        pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
+        if not pos:
+            return False
+        self.click(pos, "event_result", "Next (event result)")
+        return True
+
     def on_search_results(self, img):
         pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
         if not pos:
@@ -945,6 +955,7 @@ class Bot:
             "defeat": self.on_defeat,
             "quit_ore_dialog": self.on_quit_ore_dialog,
             "event_choice": self.on_event_choice,
+            "event_result": self.on_event_result,
         }
 
     # ------------------------------------------------------------ main loop
