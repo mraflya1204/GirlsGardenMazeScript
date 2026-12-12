@@ -502,7 +502,16 @@ class Bot:
         card = (support[0] + SUPPORT_CARD_OFFSET[0], support[1] + SUPPORT_CARD_OFFSET[1])
         self.click(card, "select_helper", "SUPPORT unit")
         after = v.crop(self.look(), box).astype(np.int16)
-        return np.abs(after - before).mean() > 8
+        return self.slot_changed(before, after)
+
+    @staticmethod
+    def slot_changed(before, after):
+        """Did a formation slot (280x135 crop) change? Replacing a unit with another version of
+        the same character barely changes the art, so the rarity badge in the bottom-left
+        corner (e.g. SSR -> LR) also counts. The white selection corners don't touch it."""
+        if np.abs(after - before).mean() > 8:
+            return True
+        return np.abs(after[70:135, 0:75] - before[70:135, 0:75]).mean() > 15
 
     def on_select_helper(self, img):
         """Put the rented SUPPORT unit in an empty slot; if there's none, in place of the
