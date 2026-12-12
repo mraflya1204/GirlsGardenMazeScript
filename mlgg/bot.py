@@ -101,7 +101,7 @@ RELIC_CLICK = [(460, 340), (963, 340), (1465, 340)]
 
 # Party check on the route screen: fewer characters than this left of Info -> Suspend
 CHARA_BAR_REGION = (430, 880, 760, 110)
-MIN_PARTY = 5
+MIN_PARTY = 5                             # a full party; deaths are counted from the most seen
 
 # Route map: the ▼SELECT▼ marker sits above the column of nodes you can choose now
 ROUTE_MAP_REGION = (100, 80, 1220, 720)
@@ -161,6 +161,7 @@ class Bot:
         self.last_img = None
         self.stop_key = None
         self.helper_placed_at = 0.0
+        self.party_peak = 0  # most characters seen in this run (deaths = peak - now)
         self.raise_area = False   # set when every Tune-up item was maxed
         self.relic_wait_since = time.time()
         self.not_maxed = False
@@ -626,11 +627,26 @@ class Bot:
         """Characters shown in the CHARA bar, left of the Info button (counts their EX labels)."""
         return len(v.find_all(img, "chara_ex_label", CHARA_BAR_REGION, 0.8))
 
+    def deaths_allowed(self):
+        """None if exiting early is switched off, else how many deaths end the run early."""
+        if self.s.get("exit_early", True) is False:
+            return None
+        return max(1, int(self.s.get("exit_after_deaths", 1)))
+
+    def too_many_deaths(self, count):
+        limit = self.deaths_allowed()
+        if limit is None:
+            return False
+        peak = max(self.party_peak, count)
+        # Fewer characters than a full party also counts, e.g. when the bot is started mid-run.
+        return peak - count >= limit or MIN_PARTY - count >= limit
+
     def suspend_run(self, img, count):
         pos = v.find(img, "btn_suspend", (1300, 850, 280, 130), 0.8)
         if not pos:
             raise Stop(f"only {count} characters left but the Suspend button wasn't found", True)
-        log.info("only %d characters left (need %d) — suspending the run", count, MIN_PARTY)
+        log.info("only %d characters left (%d death(s) allowed) — suspending the run",
+                 count, self.deaths_allowed())
         self.click(pos, "select_route", "Suspend")
         return True  # the exit dialog comes next; on_exit_dialog presses End Dive
 
@@ -663,14 +679,15 @@ class Bot:
         if not pos:
             return False
         count = self.party_size(img)
-        if count < MIN_PARTY:
+        if self.too_many_deaths(count):
             self.wait(1.0)  # re-check on a fresh frame so a passing animation can't trigger it
             img = self.look()
             if self.identify(img) != "select_route":
                 return True  # the screen moved on (e.g. fading out after End Dive): look again
             count = self.party_size(img)
-            if count < MIN_PARTY:
+            if self.too_many_deaths(count):
                 return self.suspend_run(img, count)
+        self.party_peak = max(self.party_peak, count)
         choice = self.route_choice(img)
         if choice:
             where, kind = choice
@@ -746,6 +763,7 @@ class Bot:
                  end if end is not None else "?")
 
     def on_maze_dive(self, img):
+        self.party_peak = 0  # a new run starts from here
         pos = v.find(img, "btn_prepare", (1480, 760, 440, 130), 0.8)
         if pos and self.raise_area:
             self.raise_start_area(img)
@@ -756,6 +774,7 @@ class Bot:
         return False
 
     def on_quest_prep(self, img):
+        self.party_peak = 0
         pos = v.find(img, "btn_explore", (1500, 880, 420, 122), 0.8)
         if pos:
             self.click(pos, "quest_prep", "Explore")

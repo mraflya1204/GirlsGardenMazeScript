@@ -15,4 +15,6 @@ covered_timeout: 120      # stop if another window covers the game this long (bo
 window_lost_timeout: 60   # stop if the game window can't be captured this long
 stop_key: End             # press while the game is focused to stop the bot
 
+exit_early: true          # suspend the run (Suspend -> End Dive) once too many allies have died
+exit_after_deaths: 1      # ...this many (1 = at the first death, as before)
 area_step: 10             # raise the Start Area by this much once every Tune-up item is maxed

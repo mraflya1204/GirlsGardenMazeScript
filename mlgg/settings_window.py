@@ -109,15 +109,30 @@ def read_step():
     return int(yaml.safe_load((CONFIG / "settings.yaml").read_text(encoding="utf-8")).get("area_step", 20))
 
 
-def write_step(step):
+def write_setting(key, value, comment):
+    """Set one `key: value` line in settings.yaml, keeping its comment (or add it at the end)."""
     path = CONFIG / "settings.yaml"
     text = path.read_text(encoding="utf-8")
-    line = f"area_step: {step}"
-    if re.search(r"(?m)^area_step:", text):
-        text = re.sub(r"(?m)^area_step:\s*\d+", line, text)
+    if re.search(rf"(?m)^{key}:", text):
+        text = re.sub(rf"(?m)^{key}:[ \t]*[^ \t#\n]+", f"{key}: {value}", text)
     else:
-        text = text.rstrip("\n") + f"\n\n{line}             # raise the Start Area by this much once every Tune-up item is maxed\n"
+        text = text.rstrip("\n") + f"\n{key}: {value}".ljust(len(key) + 22) + f"  # {comment}\n"
     path.write_text(text, encoding="utf-8")
+
+
+def write_step(step):
+    write_setting("area_step", step, "raise the Start Area by this much once every Tune-up item is maxed")
+
+
+def read_exit():
+    s = yaml.safe_load((CONFIG / "settings.yaml").read_text(encoding="utf-8"))
+    return s.get("exit_early", True) is not False, int(s.get("exit_after_deaths", 1))
+
+
+def write_exit(on, deaths):
+    write_setting("exit_early", "true" if on else "false",
+                  "suspend the run (Suspend -> End Dive) once too many allies have died")
+    write_setting("exit_after_deaths", deaths, "...this many (1 = at the first death)")
 
 
 # ---------------------------------------------------------------- widgets
@@ -203,13 +218,15 @@ class SettingsWindow:
         self.units = read_units()
         self.borrow = read_borrow()
         self.step = tk.IntVar(value=read_step())
+        self.exit_on, deaths = read_exit()
+        self.deaths = tk.IntVar(value=deaths)
 
         # Section switcher
         nav = tk.Frame(self.top, bg=g.BG)
         nav.pack(fill="x", padx=20, pady=(16, 10))
         tk.Label(nav, text="Settings", font=self.f_head, bg=g.BG, fg=g.TEXT).pack(side="left", padx=(0, 16))
         self.pages, self.nav = {}, {}
-        for name in ("Relics", "Shop", "Support", "Floor step"):
+        for name in ("Relics", "Shop", "Support", "Floor step", "Exit early"):
             c = Chip(nav, name, lambda n=name: self.show(n), self.f_btn)
             c.pack(side="left", padx=(0, 6))
             self.nav[name] = c
@@ -229,6 +246,7 @@ class SettingsWindow:
         self.pages["Shop"] = self.build_shop()
         self.pages["Support"] = self.build_support()
         self.pages["Floor step"] = self.build_step()
+        self.pages["Exit early"] = self.build_exit()
         self.show("Relics")
 
     def show(self, name):
@@ -500,6 +518,38 @@ class SettingsWindow:
         tk.Label(row, text="floors", font=self.f_body, bg=g.SURFACE, fg=g.TEXT).pack(side="left")
         return page
 
+    # ------------------------------------------------------------ exit early
+    def build_exit(self):
+        page = tk.Frame(self.body, bg=g.SURFACE)
+        self.exit_lbl = tk.Label(page, font=self.f_btn, bg=g.SURFACE, cursor="hand2", anchor="w")
+        self.exit_lbl.pack(fill="x", pady=(0, 6))
+        self.exit_lbl.bind("<Button-1>", lambda _: self.exit_toggle())
+        self.hint(page, "On Select Route, the bot ends the run early (Suspend, then End Dive) once this "
+                        "many allies have died in it, counted from the most characters seen in the run "
+                        "(a support unit joining doesn't count as a revival). Off: it never exits early.")
+        row = tk.Frame(page, bg=g.SURFACE)
+        row.pack(anchor="w")
+        tk.Label(row, text="Exit after", font=self.f_body, bg=g.SURFACE, fg=g.TEXT).pack(side="left")
+        self.deaths_spin = tk.Spinbox(row, from_=1, to=4, textvariable=self.deaths, width=4, font=self.f_head,
+                                      bg=g.SURFACE_HI, fg=g.TEXT, buttonbackground=g.SURFACE_HI, relief="flat",
+                                      insertbackground=g.TEXT, highlightthickness=1,
+                                      highlightbackground=g.BORDER, justify="center",
+                                      disabledbackground=g.SURFACE, disabledforeground=g.FAINT)
+        self.deaths_spin.pack(side="left", padx=10, ipady=2)
+        tk.Label(row, text="ally deaths", font=self.f_body, bg=g.SURFACE, fg=g.TEXT).pack(side="left")
+        self.exit_draw()
+        return page
+
+    def exit_draw(self):
+        on = self.exit_on
+        self.exit_lbl.config(text=("◉  " if on else "○  ") + "Exit a run early when allies die"
+                             + ("" if on else "   (off: never)"), fg=g.TEXT if on else g.AMBER)
+        self.deaths_spin.config(state="normal" if on else "disabled")
+
+    def exit_toggle(self):
+        self.exit_on = not self.exit_on
+        self.exit_draw()
+
     # ------------------------------------------------------------ save
     def save(self):
         try:
@@ -510,6 +560,14 @@ class SettingsWindow:
             self.show("Floor step")
             self.note("Floor step must be a whole number from 1 to 200.", g.RED)
             return
+        try:
+            deaths = int(self.deaths.get())
+        except (tk.TclError, ValueError):
+            deaths = 0
+        if not 1 <= deaths <= 4:
+            self.show("Exit early")
+            self.note("Deaths must be a whole number from 1 to 4.", g.RED)
+            return
         if not self.relics:
             self.show("Relics")
             self.note("Keep at least one relic in the list.", g.RED)
@@ -518,6 +576,7 @@ class SettingsWindow:
         write_shop(self.shop)
         write_units(self.units, self.borrow)
         write_step(step)
+        write_exit(self.exit_on, deaths)
         try:  # the bot checks these the same way when it starts
             from .bot import load_config
             load_config()
