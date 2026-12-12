@@ -1,6 +1,7 @@
 # Relic pick order on the SELECT RELIC screen: first match wins.
 # Names are matched against the card title text (case- and typo-tolerant).
-# If none of the offered relics is listed, the bot stops and saves a screenshot.
+# If none of the offered relics is listed, the bot takes the middle card.
+# Also editable in the window: Settings > Relics.
 priority:
   - Omega Mineral
   - Silent Device

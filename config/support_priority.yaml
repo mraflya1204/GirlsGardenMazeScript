@@ -1,6 +1,0 @@
-# Support unit type picked after a boss battle ("Select type for Support"): first match wins.
-# The screen offers either Physical / EN / Agile or elements (Cute, Aggressive, Smart, Shy, Comical, Clever).
-# If none of the offered types is listed, the bot stops and saves a screenshot.
-priority:
-  - Physical
-  - Cute

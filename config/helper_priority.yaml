@@ -1,8 +1,0 @@
-# Helper picked from the Join list (after choosing a support type): first match wins.
-#   title:  the card's title (blue bar)      owner: the player's name (grey bar)
-#   rarity: optional; only LR can be checked right now
-# The whole list is scrolled through before choosing. If no entry matches, the bot presses Leave.
-priority:
-  - title: True Childhood Friend
-    owner: Shiibi
-    rarity: LR

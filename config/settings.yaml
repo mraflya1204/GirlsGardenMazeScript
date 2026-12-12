@@ -13,3 +13,5 @@ loading_timeout: 120      # stop if an unrecognised screen keeps moving (loading
 covered_timeout: 120      # stop if another window covers the game this long (bot pauses meanwhile)
 window_lost_timeout: 60   # stop if the game window can't be captured this long
 stop_key: End             # press while the game is focused to stop the bot
+
+area_step: 20             # raise the Start Area by this much once every Tune-up item is maxed

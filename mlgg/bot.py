@@ -118,7 +118,7 @@ MENU_SLOTS = {"type_gear": 4, "artifacts": 5, "mining": 3}      # items per tab
 TAB_Y = 173
 AREA_DIGITS = (1300, 290, 440, 140)       # Maze Dive "START AREA 010"
 AREA_RIGHT = (1812, 352)                  # right arrow: +1 per press
-AREA_STEP = 20
+AREA_STEP = 20                            # default; config/settings.yaml area_step overrides
 MULTIPLIER_VALUE = (1665, 157, 100, 40)   # "x1" / "x10" / "MAX"
 MULTIPLIER_BTN = (1793, 176)              # the cycle button right of the value
 SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
@@ -438,7 +438,9 @@ class Bot:
     def helper_rank(self, title, owner, is_lr):
         """Index of the first priority entry this card matches, or None."""
         for i, want in enumerate(self.helpers):
-            if self._similar(title, want["title"]) < 0.8 or self._similar(owner, want["owner"]) < 0.8:
+            if self._similar(title, want["title"]) < 0.8:
+                continue
+            if want.get("owner") and self._similar(owner, want["owner"]) < 0.8:
                 continue
             if str(want.get("rarity", "")).upper() == "LR" and not is_lr:
                 continue
@@ -446,7 +448,7 @@ class Bot:
         return None
 
     def on_helper_list(self, img):
-        """Join the best helper from config/helper_priority.yaml among the first 4 cards
+        """Join the best support unit from config/support.yaml among the first 4 cards
         (the wanted one is always there, so no scrolling), else Leave."""
         best = None
         for pos, title, owner, lr in self.helper_cards(img):
@@ -462,7 +464,8 @@ class Bot:
             self.click(pos, "helper_list", "Leave")
             return True
         want = self.helpers[best[0]]
-        self.click(best[1], "helper_list", f"Join {want['title']} by {want['owner']}")
+        self.click(best[1], "helper_list",
+                   f"Join {want['title']}" + (f" by {want['owner']}" if want.get("owner") else ""))
         return True
 
     @staticmethod
@@ -641,20 +644,24 @@ class Bot:
                 return False
             self.wait(0.3)
 
+    def area_step(self):
+        return int(self.s.get("area_step", AREA_STEP))
+
     def raise_start_area(self, img):
-        """Press the right arrow AREA_STEP times (+1 each), stopping early if it won't go higher.
+        """Press the right arrow area_step times (+1 each), stopping early if it won't go higher.
 
         Presses are counted rather than the number read after each one: OCR misreads some of
         this font's digits (e.g. 17, 20, 21), which made the bot stop early. A press counts once
         the digits visibly change; if they don't change within 5 s, the area is at its highest.
         """
         start = self.start_area(img)  # only for the log; the count doesn't depend on it
-        log.info("raising the start area by %d (it reads %s now)", AREA_STEP,
+        step = self.area_step()
+        log.info("raising the start area by %d (it reads %s now)", step,
                  start if start is not None else "?")
         raised = 0
-        while raised < AREA_STEP:
+        while raised < step:
             before = self.area_digits_mask(self.look())
-            self.click(AREA_RIGHT, "maze_dive", f"start area arrow ({raised + 1}/{AREA_STEP})")
+            self.click(AREA_RIGHT, "maze_dive", f"start area arrow ({raised + 1}/{step})")
             if not self.wait_area_change(before):
                 log.info("the start area didn't change — it won't go higher")
                 break
@@ -802,7 +809,7 @@ class Bot:
                 for step in self.s["shop_order"])
                 and not self.not_maxed):
             log.info("every Tune-up item is maxed — the start area will be raised by %d",
-                     AREA_STEP)
+                     self.area_step())
             self.raise_area = True
         img = self.shop_look()
         pos = v.find(img, "btn_done", (1500, 870, 420, 132), 0.8)
@@ -936,18 +943,45 @@ class Bot:
             log.info("runs completed: %d, Tatsumiya Ore earned: %d", self.runs, sum(got))
 
 
+SUPPORT_TYPES = ("Physical", "EN", "Agile")
+SUPPORT_ATTRIBUTES = ("Cute", "Aggressive", "Smart", "Shy")
+
+
 def load_config():
     settings = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text())
     relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
-    supports = yaml.safe_load((ROOT / "config" / "support_priority.yaml").read_text())["priority"]
-    helpers = yaml.safe_load((ROOT / "config" / "helper_priority.yaml").read_text())["priority"]
+    supports, helpers = load_support_units()
     settings["shop_order"] = load_shop_order()
     return settings, relics, supports, helpers
 
 
+def load_support_units():
+    """config/support.yaml: the support units to rent, best first. From it come
+    - the cards to pick on "Select type/attribute for Support": each unit's type and
+      attribute, in list order (Physical, Cute, …), and
+    - the helpers to Join: each unit's name (card title), owner and rarity."""
+    units = yaml.safe_load((ROOT / "config" / "support.yaml").read_text())["units"] or []
+    supports, helpers = [], []
+    for u in units:
+        if not u.get("name"):
+            raise ValueError("support.yaml: every unit needs a name")
+        if u.get("type") not in SUPPORT_TYPES:
+            raise ValueError(f"support.yaml: {u['name']}: type must be one of {', '.join(SUPPORT_TYPES)}")
+        if u.get("attribute") not in SUPPORT_ATTRIBUTES:
+            raise ValueError(f"support.yaml: {u['name']}: attribute must be one of "
+                             f"{', '.join(SUPPORT_ATTRIBUTES)}")
+        for card in (u["type"], u["attribute"]):
+            if card not in supports:
+                supports.append(card)
+        helpers.append({"title": u["name"], "owner": u.get("owner") or "",
+                        "rarity": u.get("rarity") or ""})
+    return supports, helpers
+
+
 def load_shop_order():
     """config/shop_priority.yaml, checked so a typo fails at start-up, not mid-shop."""
-    order = yaml.safe_load((ROOT / "config" / "shop_priority.yaml").read_text())["order"]
+    order = yaml.safe_load((ROOT / "config" / "shop_priority.yaml").read_text())["order"] or []
+    active = []
     for step in order:
         menu = step.get("menu")
         if menu not in MENU_SLOTS:
@@ -957,7 +991,14 @@ def load_shop_order():
             raise ValueError("shop_priority.yaml: mining has no tabs")
         if menu != "mining" and not tabs:
             raise ValueError(f"shop_priority.yaml: {menu} needs tabs, e.g. [EN, Agile, Physical]")
-        for tab in tabs:
+        skip = step.get("skip_tabs") or []
+        for tab in list(tabs) + list(skip):
             if tab not in TYPE_TABS:
                 raise ValueError(f"shop_priority.yaml: unknown tab {tab!r} (use {', '.join(TYPE_TABS)})")
-    return order
+        if step.get("enabled", True) is False:
+            continue  # this menu is switched off
+        tabs = [tab for tab in tabs if tab not in skip]
+        if menu != "mining" and not tabs:
+            continue  # every tab switched off
+        active.append({"menu": menu, **({"tabs": tabs} if tabs else {})})
+    return active

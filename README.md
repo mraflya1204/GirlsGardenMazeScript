@@ -39,11 +39,11 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Victory / Defeat / Search Results | Next |
 | Select Relic | First relic from `config/relic_priority.yaml`; the middle card if none of them is offered |
 | Select Route | If fewer than 5 characters are left of Info: Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
-| Shop (Tune-up) | Multiplier set to MAX on each tab first; menus and tabs in the order of `config/shop_priority.yaml` (now Type Gear → Artifacts, each Physical → Agile → EN; Mining is skipped) → Done (Daily is skipped); straight to Done when Ore is 0. If every item is maxed, the next Maze Dive screen raises the Start Area by 20 |
+| Shop (Tune-up) | Multiplier set to MAX on each tab first; menus and tabs in the order of `config/shop_priority.yaml`, skipping any switched off (now Type Gear → Artifacts, each Physical → Agile → EN; Mining off) → Done (Daily is skipped); straight to Done when Ore is 0. If every item is maxed, the next Maze Dive screen raises the Start Area by `area_step` (now 20) |
 | "Quit with Tatsumiya Ore remaining?" (after Done, nothing left to buy) | OK (never Cancel) |
-| Select type for Support (after a mid-maze boss) | First type from `config/support_priority.yaml` (Physical, Cute); Leave if none |
+| Select type for Support (after a mid-maze boss) | The type (or attribute) of the first unit in `config/support.yaml` that's on offer (now Physical / Cute); Leave if none |
 | Mid-maze relic shop ("Choose a Relic to purchase for Ore") | Leave (never buys) |
-| Helper list (Join buttons) | Checks the first 4 cards (no scrolling); Joins the best match from `config/helper_priority.yaml` (True Childhood Friend, LR, by Shiibi); Leave if none |
+| Helper list (Join buttons) | Checks the first 4 cards (no scrolling); Joins the first unit from `config/support.yaml` by name, owner and rarity (now True Childhood Friend, LR, by Shiibi); Leave if none |
 | Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first); if none, in place of the same character on the team (matched by colours; stops if unsure). Then OK |
 | Pop-ups | Clicks "Close" |
 
@@ -64,11 +64,16 @@ screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 - `tests/regression.py`: replays every screenshot in `reference/` offline and prints what the bot would do; compare its output before and after a change
 - `config/settings.yaml`: timings and timeouts
 - `config/relic_priority.yaml`: relic order (edit freely)
-- `config/support_priority.yaml`: support type order (edit freely)
-- `config/helper_priority.yaml`: which helpers to Join (card title, owner, rarity)
-- `config/shop_priority.yaml`: order of shop menus and their tabs (checked at start-up)
+- `config/support.yaml`: support units to rent, best first: name (card title), owner, rarity,
+  type (Physical / EN / Agile) and attribute (Cute / Aggressive / Smart / Shy)
+- `config/shop_priority.yaml`: order of shop menus and their tabs; switch a menu off with
+  `enabled: false` or tabs with `skip_tabs` (checked at start-up)
+- `config/settings.yaml` `area_step`: how far the Start Area is raised once the shop is maxed
 - `templates/`: cropped buttons and titles the bot matches against
 - `reference/`: full screenshots each rule was made from
 - `mlgg/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
+
+The relic, shop, support and floor-step settings can also be edited in the window:
+**Settings** (bottom right). Changes apply from the next Start.
 
 Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.

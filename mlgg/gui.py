@@ -130,11 +130,13 @@ class App:
         self.dry_lbl.bind("<Button-1>", lambda _: self.toggle_dry())
         self.dry.trace_add("write", lambda *_: self.draw_dry())
         self.draw_dry()
-        link = tk.Label(bar, text="Screenshots ↗", font=f_body, bg=BG, fg=MUTED, cursor="hand2")
-        link.pack(side="right")
-        link.bind("<Button-1>", lambda _: self.open_unknown())
-        link.bind("<Enter>", lambda _: link.config(fg=TEXT))
-        link.bind("<Leave>", lambda _: link.config(fg=MUTED))
+        for text, action in (("Screenshots ↗", self.open_unknown), ("Settings", self.open_settings)):
+            link = tk.Label(bar, text=text, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)
+            link.pack(side="right")
+            link.bind("<Button-1>", lambda _, a=action: a())
+            link.bind("<Enter>", lambda _, l=link: l.config(fg=TEXT))
+            link.bind("<Leave>", lambda _, l=link: l.config(fg=MUTED))
+        self.settings_win = None
 
         # Log panel
         self.log_frame = tk.Frame(root, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER)
@@ -221,6 +223,13 @@ class App:
         UNKNOWN_DIR.mkdir(exist_ok=True)
         subprocess.Popen(["xdg-open", str(UNKNOWN_DIR)], stdout=subprocess.DEVNULL,
                          stderr=subprocess.DEVNULL)
+
+    def open_settings(self):
+        from .settings_window import SettingsWindow
+        if self.settings_win and self.settings_win.top.winfo_exists():
+            self.settings_win.top.lift()
+            return
+        self.settings_win = SettingsWindow(self)
 
     def on_close(self):
         if self.proc and self.proc.poll() is None:

@@ -1,11 +1,15 @@
-# Order the Tune-up shop spends Tatsumiya Ore in, top to bottom. Daily is never visited.
-#   menu: type_gear, artifacts or mining
-#   tabs: Physical, EN, Agile, in the order to go through them (type_gear and artifacts only)
+# Order the Tune-up shop spends Tatsumiya Ore in, top to bottom (also editable in the window:
+# Settings > Shop). Daily is never visited.
+#   menu:      type_gear, artifacts or mining
+#   enabled:   false to skip this menu
+#   tabs:      Physical, EN, Agile, in the order to go through them (type_gear and artifacts only)
+#   skip_tabs: tabs to leave out, e.g. [EN]
 # Within a tab, items go top-left -> top-right -> next row, each until maxed or out of Ore.
-# The shop leaves with Done as soon as the Ore is gone.
+# "Every item maxed" (which raises the Start Area) only counts the menus and tabs switched on.
 order:
   - menu: type_gear
     tabs: [Physical, Agile, EN]
   - menu: artifacts
     tabs: [Physical, Agile, EN]
-# mining is skipped (add "  - menu: mining" back here to buy Funds -> Training Report -> Technical Report)
+  - menu: mining
+    enabled: false
