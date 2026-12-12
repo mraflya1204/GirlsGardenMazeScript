@@ -844,7 +844,6 @@ class Bot:
         for tab in (tabs or [None]):
             if tab:
                 self.open_type_tab(tab, *TYPE_TABS[tab])
-            self.multiplier_max()
             for i in range(n_slots):
                 for _ in range(30):  # a gear can need many presses (max is Lv10 or Lv20)
                     img = self.shop_look()
@@ -876,6 +875,11 @@ class Bot:
         ore = self.ore(img)
         log.info("shop: %s Ore to spend", ore)
         self.not_maxed = False
+        if ore != 0:
+            # The Multiplier can only be changed while Type Gear is open, and it then applies
+            # to the whole shop: set it to MAX there first, whatever the shop order is.
+            self.open_menu("type_gear")
+            self.multiplier_max()
         # Daily is skipped (user's choice).
         # Order from config/shop_priority.yaml. Stops early once the Ore is gone;
         # with no Ore at all, straight to Done.
