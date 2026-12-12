@@ -57,6 +57,8 @@ OVERLAYS = [
     # DEFEAT shares Battle Report + Next with VICTORY, so it must be told apart first.
     ("defeat", "title_defeat", (200, 0, 1520, 300)),
     ("exit_dialog", "title_exit_dialog", (600, 320, 720, 110)),  # after Suspend: "Please choose how to exit."
+    # After Done in the Tune-up shop with Ore left: "Quit with Tatsumiya Ore remaining?"
+    ("quit_ore_dialog", "title_quit_with_ore", (600, 410, 720, 130)),
 ]
 
 # "Select type for Support" cards (after a boss battle that isn't the last)
@@ -564,6 +566,14 @@ class Bot:
             return True
         return False
 
+    def on_quit_ore_dialog(self, img):
+        """Leaving the Tune-up shop with Ore left (nothing more to buy): OK (never Cancel)."""
+        pos = v.find(img, "btn_ok_quit_ore", (950, 700, 340, 120), 0.8)
+        if pos:
+            self.click(pos, "quit_ore_dialog", '"OK" (quit with Ore remaining)')
+            return True
+        return False
+
     def on_select_route(self, img):
         pos = v.find(img, "btn_select_route", (1500, 850, 420, 152), 0.8)
         if not pos:
@@ -745,17 +755,8 @@ class Bot:
         if not pos:
             raise Stop("could not find the Done button", True)
         self.click(pos, "shop", "Done")
-        # Leaving with Ore left (everything maxed) may ask for
-        # confirmation, like the JP version does. Confirm with OK — only right after Done.
-        for _ in range(3):
-            img = self.look()
-            if self.identify(img) not in (None, "shop"):
-                break
-            ok = v.find_word(img, "ok", min_ratio=1.0)
-            if ok:
-                self.click(ok, "popup", '"OK" (confirm leaving the shop)')
-                break
-            self.wait(1.0)
+        # Leaving with Ore left (everything maxed) asks "Quit with Tatsumiya Ore remaining?".
+        # The main loop sees that dialog next and presses OK (on_quit_ore_dialog).
         return True
 
     # ------------------------------------------------------------ main loop
