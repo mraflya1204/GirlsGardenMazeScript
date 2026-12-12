@@ -70,7 +70,7 @@ def replay(path):
     out = [f"{path.name} -> {screen or 'unknown'}"]
     if screen is None:
         return out
-    handler = getattr(bot, f"on_{screen}", None)
+    handler = bot.handlers().get(screen)  # the same table the real main loop uses
     if handler is None:
         return out + ["   (no handler)"]
     try:

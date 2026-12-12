@@ -759,6 +759,23 @@ class Bot:
         # The main loop sees that dialog next and presses OK (on_quit_ore_dialog).
         return True
 
+    def handlers(self):
+        """Which handler each screen uses (the main loop and tests/regression.py share this)."""
+        return {
+            "battle": self.on_battle, "victory": self.on_victory,
+            "select_relic": self.on_select_relic, "select_route": self.on_select_route,
+            "search_results": self.on_search_results, "shop": self.on_shop,
+            "maze_dive": self.on_maze_dive, "quest_prep": self.on_quest_prep,
+            "loading": lambda img: True,  # just wait
+            "support_select": self.on_support_select,
+            "select_helper": self.on_select_helper,
+            "mid_shop": self.on_mid_shop,
+            "helper_list": self.on_helper_list,
+            "exit_dialog": self.on_exit_dialog,
+            "defeat": self.on_defeat,
+            "quit_ore_dialog": self.on_quit_ore_dialog,
+        }
+
     # ------------------------------------------------------------ main loop
     def run(self):
         STOP_FILE.unlink(missing_ok=True)
@@ -771,19 +788,7 @@ class Bot:
         self.game.find_window()
         if not self.dry:
             self.game.open_input()
-        handlers = {
-            "battle": self.on_battle, "victory": self.on_victory,
-            "select_relic": self.on_select_relic, "select_route": self.on_select_route,
-            "search_results": self.on_search_results, "shop": self.on_shop,
-            "maze_dive": self.on_maze_dive, "quest_prep": self.on_quest_prep,
-            "loading": lambda img: True,  # just wait
-            "support_select": self.on_support_select,
-            "select_helper": self.on_select_helper,
-            "mid_shop": self.on_mid_shop,
-            "helper_list": self.on_helper_list,
-            "exit_dialog": self.on_exit_dialog,
-            "defeat": self.on_defeat,
-        }
+        handlers = self.handlers()
         last_screen, since = None, time.time()
         idle_since = time.time()
         last_popup_try = 0.0
