@@ -615,37 +615,45 @@ class Bot:
         txt = re.sub(r"[^0-9]", "", v.ocr(img, AREA_DIGITS, whitelist="0123456789"))
         return int(txt) if txt else None
 
-    def read_area_change(self, area, timeout=3.0):
-        """The start area once it differs from `area` (the game can redraw it late), or None."""
+    @staticmethod
+    def area_digits_mask(img):
+        """The dark start-area digits as a black/white mask (the greyed leading zeros drop out)."""
+        g = cv2.cvtColor(v.crop(img, AREA_DIGITS), cv2.COLOR_BGR2GRAY)
+        return g < 110
+
+    def wait_area_change(self, before, timeout=5.0):
+        """True once the start-area digits look different from `before` (the game can redraw late)."""
         deadline = time.time() + timeout
         while True:
-            new = self.start_area(self.look())
-            if new is not None and new > area:
-                return new
+            now = self.area_digits_mask(self.look())
+            if np.count_nonzero(now != before) > 0.05 * max(np.count_nonzero(before), 1):
+                return True
             if time.time() > deadline:
-                return None
+                return False
             self.wait(0.3)
 
     def raise_start_area(self, img):
-        """Press the right arrow until the start area is AREA_STEP higher (or won't go higher)."""
-        start = self.start_area(img)
-        if start is None:
-            raise Stop("couldn't read the start area to raise it", True)
-        target, area = start + AREA_STEP, start
-        log.info("raising the start area %d -> %d", start, target)
-        while area < target:
-            self.click(AREA_RIGHT, "maze_dive", f"start area arrow (now {area})")
-            new = self.read_area_change(area)
-            if new is None:
-                # Maybe the press didn't register: try once more before giving up.
-                self.click(AREA_RIGHT, "maze_dive", f"start area arrow again (still {area})")
-                new = self.read_area_change(area)
-            if new is None:
-                log.info("the start area won't go above %s — keeping it", area)
+        """Press the right arrow AREA_STEP times (+1 each), stopping early if it won't go higher.
+
+        Presses are counted rather than the number read after each one: OCR misreads some of
+        this font's digits (e.g. 17, 20, 21), which made the bot stop early. A press counts once
+        the digits visibly change; if they don't change within 5 s, the area is at its highest.
+        """
+        start = self.start_area(img)  # only for the log; the count doesn't depend on it
+        log.info("raising the start area by %d (it reads %s now)", AREA_STEP,
+                 start if start is not None else "?")
+        raised = 0
+        while raised < AREA_STEP:
+            before = self.area_digits_mask(self.look())
+            self.click(AREA_RIGHT, "maze_dive", f"start area arrow ({raised + 1}/{AREA_STEP})")
+            if not self.wait_area_change(before):
+                log.info("the start area didn't change — it won't go higher")
                 break
-            area = new
+            raised += 1
         self.raise_area = False
-        log.info("start area is now %s", area)
+        end = self.start_area(self.look())
+        log.info("start area raised %d times (it reads %s now)", raised,
+                 end if end is not None else "?")
 
     def on_maze_dive(self, img):
         pos = v.find(img, "btn_prepare", (1480, 760, 440, 130), 0.8)
