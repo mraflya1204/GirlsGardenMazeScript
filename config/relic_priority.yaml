@@ -4,6 +4,8 @@
 # Also editable in the window: Settings > Relics.
 priority:
   - Omega Mineral
+  - Tatsumiya Collect
+  - Tatsumiya Core
   - Silent Device
   - Battle Sync
   - Energy Link
@@ -17,15 +19,20 @@ priority:
   - Neo Regen
   - Life Shell
   - Life Force
+  - Life-X
   - Omega Gate
+  - Legion Soul
+  - Nova Recovery
   - Vital Core
   - Explosion
   - Resonance Core
+  - Armor Shell
   - Absolute Force
   - Inferno
   - Curse Coil
   - Nega Shift
   - Power Force
+  - Nova's End
   - Hull Shield
   - Death Code
   - Void Armor
