@@ -163,7 +163,7 @@ class Bot:
         self.relic_wait_since = time.time()
         self.not_maxed = False
         self.last_action = (None, 0.0)
-        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS}
+        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"}
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
@@ -241,7 +241,22 @@ class Bot:
         self.last_action = (screen, time.time())
         self.wait(self.s["after_click_wait"])
 
+    @staticmethod
+    def event_options(img):
+        """An event's choice buttons ("Take it", "Leave", …): each has a small SELECT label at
+        its bottom-right. Two or more stacked straight above each other = an event choice
+        (single labels elsewhere, e.g. the route panel, or side by side on relic cards, don't
+        count). Their label positions, top first; [] if this isn't an event choice."""
+        found = v.find_all(img, "event_option_select", (0, 0, img.shape[1], img.shape[0]), 0.85)
+        for x, _ in found:
+            col = sorted((p for p in found if abs(p[0] - x) <= 10), key=lambda p: p[1])
+            if len(col) >= 2 and all(b[1] - a[1] >= 60 for a, b in zip(col, col[1:])):
+                return col
+        return []
+
     def identify(self, img):
+        if self.event_options(img):
+            return "event_choice"
         # Dialogs first: the screen dimmed behind them still matches its own title.
         for name, tpl, region in OVERLAYS:
             if v.match(img, tpl, region)[0] >= 0.8:
@@ -366,10 +381,48 @@ class Bot:
             return "battle"
         return "other"
 
+    @staticmethod
+    def column_tags(img, tpl, marker):
+        """Tags of one kind in the selectable column (the one under the ▼SELECT▼ marker)."""
+        return [tag for tag in v.find_all(img, tpl, ROUTE_MAP_REGION, 0.85)
+                if abs(tag[0] - marker[0]) < ROUTE_COLUMN_HALF_WIDTH]
+
+    @staticmethod
+    def is_selected(tag, marker):
+        """The marker sits just above the selected node's tag (about 30 px)."""
+        return 0 < tag[1] - marker[1] < 80 and abs(tag[0] - marker[0]) < ROUTE_COLUMN_HALF_WIDTH
+
+    def event_selected(self, img):
+        marker = v.find(img, "route_select_marker", ROUTE_MAP_REGION, 0.8)
+        return bool(marker) and any(self.is_selected(t, marker)
+                                    for t in self.column_tags(img, "tag_event", marker))
+
+    def on_event_choice(self, img):
+        """An event's choices: always the top one (e.g. "Take it" over "Leave")."""
+        options = self.event_options(img)
+        if not options:
+            return False
+        x, y = options[0]
+        text = v.ocr(img, (x - 850, y - 62, 640, 46)) or "?"
+        # The label is at the button's bottom-right; its middle is ~400 px left, ~40 px up.
+        self.click((x - 400, y - 39), "event_choice", f'top event option "{text}"')
+        return True
+
     def route_choice(self, img):
-        """Rule: RISKY_BATTLE > BATTLE; never pick any other node type while a battle is
-        on offer. Returns (where to click, node kind) to change the selection, or None to
-        keep the highlighted node."""
+        """Rule: the crystal EVENT > RISKY_BATTLE > BATTLE; never pick any other node type while one of
+        these is on offer. Returns (where to click, node kind) to change the selection, or
+        None to keep the highlighted node."""
+        marker = v.find(img, "route_select_marker", ROUTE_MAP_REGION, 0.8)
+        if marker:
+            events = self.column_tags(img, "tag_event", marker)
+            # Only the event whose picture is the glowing crystal (user's choice), not every event.
+            events = [t for t in events
+                      if v.find(img, "route_event_crystal", (t[0] - 60, t[1] + 30, 260, 180), 0.8)]
+            if any(self.is_selected(t, marker) for t in events):
+                return None  # the crystal event is already selected
+            if events:
+                tag = min(events, key=lambda t: t[1])  # the top one if there are several
+                return (tag[0], tag[1] + 100), "event"
         current = self.highlighted_node(img)
         if current == "risky":
             return None
@@ -619,11 +672,13 @@ class Bot:
         choice = self.route_choice(img)
         if choice:
             where, kind = choice
-            self.click(where, "select_route", f"{kind} battle node")
+            label = "event node" if kind == "event" else f"{kind} battle node"
+            self.click(where, "select_route", label)
             img = self.look()
-            if self.highlighted_node(img) != kind:
-                raise Stop(f"clicked a {kind} battle node but it didn't get selected", True)
-            log.info("%s battle selected", kind)
+            ok = self.event_selected(img) if kind == "event" else self.highlighted_node(img) == kind
+            if not ok:
+                raise Stop(f"clicked the {label} but it didn't get selected", True)
+            log.info("%s selected", label)
         else:
             log.info("keeping highlighted node (%s)", self.highlighted_node(img))
         self.click(pos, "select_route", "Select Route")
@@ -858,6 +913,7 @@ class Bot:
             "exit_dialog": self.on_exit_dialog,
             "defeat": self.on_defeat,
             "quit_ore_dialog": self.on_quit_ore_dialog,
+            "event_choice": self.on_event_choice,
         }
 
     # ------------------------------------------------------------ main loop

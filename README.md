@@ -38,7 +38,8 @@ Start it from any Maze Dive screen. The bot moves your real mouse pointer, so do
 | Battle | Speed to x3; Skip when unlocked, otherwise wait |
 | Victory / Defeat / Search Results | Next |
 | Select Relic | First relic from `config/relic_priority.yaml`; the middle card if none of them is offered |
-| Select Route | If fewer than 5 characters are left of Info: Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: RISKY_BATTLE, else BATTLE; never other node types while a battle is offered (only-boss columns: game's default). Then Select Route |
+| Select Route | If fewer than 5 characters are left of Info: Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: the EVENT with the glowing-crystal picture, else RISKY_BATTLE, else BATTLE; never other node types while one of these is offered (only-boss columns: game's default). Then Select Route |
+| Event choice (buttons with a SELECT label, stacked) | The top option (e.g. "Take it" over "Leave") |
 | Shop (Tune-up) | Multiplier set to MAX on each tab first; menus and tabs in the order of `config/shop_priority.yaml`, skipping any switched off (now Type Gear → Artifacts, each Physical → Agile → EN; Mining off) → Done (Daily is skipped); straight to Done when Ore is 0. If every item is maxed, the next Maze Dive screen raises the Start Area by `area_step` (now 20) |
 | "Quit with Tatsumiya Ore remaining?" (after Done, nothing left to buy) | OK (never Cancel) |
 | Select type for Support (after a mid-maze boss) | Leave if borrowing is switched off (`borrow: false` in `config/support.yaml`). Otherwise the type (or attribute) of the first unit in `config/support.yaml` that's on offer (now Physical / Cute); Leave if none |
