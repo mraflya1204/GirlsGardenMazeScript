@@ -1,0 +1,30 @@
+MLGG Maze Dive bot - Windows
+============================
+
+Plays Maze Dive in Muv-Luv Girls Garden X on its own, run after run.
+
+Needs
+-----
+Tesseract OCR (reads relic and helper names). If there is no "tesseract" folder next
+to MLGG.exe, install it from https://github.com/UB-Mannheim/tesseract/wiki into the
+default folder (C:\Program Files\Tesseract-OCR); MLGG finds it there.
+
+Run
+---
+1. Start the game in WINDOWED mode. The bot was made for the game's inside at
+   1920x1002 (or the same shape, smaller): it resizes the game window to that
+   shape when it starts (turn off with fit_game_window: false in
+   config\settings.yaml).
+2. Open MLGG.exe, put it beside the game (not on top of it: the bot pauses rather
+   than click another window), go to any Maze Dive screen and press Start.
+3. Don't use the mouse while it runs: the bot moves the real pointer.
+
+Stop: the Stop button, End while the game is the active window, or stop.bat.
+
+Settings (relics, shop, support units, floor step): the Settings button, or the
+files in config\. Changes apply from the next Start.
+
+Logs: logs\bot.log. Screens the bot didn't know: unknown\ (the Screenshots link).
+
+If clicks do nothing: if the game runs as administrator, run MLGG.exe as
+administrator too (Windows blocks input from a normal program to an elevated one).

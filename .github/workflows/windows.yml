@@ -1,0 +1,35 @@
+# Builds the Windows version (MLGG-windows.zip) on GitHub's Windows machines.
+# Run it from the Actions tab ("Run workflow"), or push a tag like v1.0 to also attach
+# the zip to a GitHub release.
+name: Windows build
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Tesseract OCR (bundled into the zip)
+        run: choco install tesseract --no-progress -y
+      - name: Build
+        shell: cmd
+        run: windows\build.bat
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MLGG-windows
+          path: dist/MLGG-windows.zip
+      - name: Attach to the release
+        if: startsWith(github.ref, 'refs/tags/')
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/MLGG-windows.zip

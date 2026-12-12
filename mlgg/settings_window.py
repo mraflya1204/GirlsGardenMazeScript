@@ -17,7 +17,7 @@ import yaml
 
 from . import gui as g
 
-CONFIG = Path(__file__).resolve().parent.parent / "config"
+from .paths import CONFIG_DIR as CONFIG  # noqa: E402
 MENUS = {"type_gear": "Type Gear", "artifacts": "Artifacts", "mining": "Mining"}
 TABS = ("Physical", "EN", "Agile")
 TYPES = ("Physical", "EN", "Agile")
@@ -29,7 +29,7 @@ RARITIES = ("LR", "Any")
 def header(path):
     """The comment lines at the top of a config file (kept when it's rewritten)."""
     out = []
-    for line in path.read_text().splitlines():
+    for line in path.read_text(encoding="utf-8").splitlines():
         if not line.startswith("#"):
             break
         out.append(line)
@@ -43,16 +43,16 @@ def q(text):
 
 
 def read_relics():
-    return list(yaml.safe_load((CONFIG / "relic_priority.yaml").read_text())["priority"] or [])
+    return list(yaml.safe_load((CONFIG / "relic_priority.yaml").read_text(encoding="utf-8"))["priority"] or [])
 
 
 def write_relics(names):
     path = CONFIG / "relic_priority.yaml"
-    path.write_text(header(path) + "priority:\n" + "".join(f"  - {q(n)}\n" for n in names))
+    path.write_text(header(path) + "priority:\n" + "".join(f"  - {q(n)}\n" for n in names), encoding="utf-8")
 
 
 def read_shop():
-    order = yaml.safe_load((CONFIG / "shop_priority.yaml").read_text())["order"] or []
+    order = yaml.safe_load((CONFIG / "shop_priority.yaml").read_text(encoding="utf-8"))["order"] or []
     rows = []
     for step in order:
         menu = step["menu"]
@@ -79,15 +79,15 @@ def write_shop(rows):
                 out.append(f"    skip_tabs: [{', '.join(skip)}]")
         if not r["enabled"]:
             out.append("    enabled: false")
-    path.write_text("\n".join(out) + "\n")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
 def read_borrow():
-    return yaml.safe_load((CONFIG / "support.yaml").read_text()).get("borrow", True) is not False
+    return yaml.safe_load((CONFIG / "support.yaml").read_text(encoding="utf-8")).get("borrow", True) is not False
 
 
 def read_units():
-    units = yaml.safe_load((CONFIG / "support.yaml").read_text()).get("units") or []
+    units = yaml.safe_load((CONFIG / "support.yaml").read_text(encoding="utf-8")).get("units") or []
     return [{"name": u.get("name") or "", "owner": u.get("owner") or "",
              "rarity": (u.get("rarity") or "Any"), "type": u.get("type") or TYPES[0],
              "attribute": u.get("attribute") or ATTRIBUTES[0]} for u in units]
@@ -102,22 +102,22 @@ def write_units(units, borrow=True):
         out.append("    rarity: LR" if u["rarity"] == "LR" else "    rarity:")
         out.append(f"    type: {u['type']}")
         out.append(f"    attribute: {u['attribute']}")
-    path.write_text("\n".join(out) + "\n")
+    path.write_text("\n".join(out) + "\n", encoding="utf-8")
 
 
 def read_step():
-    return int(yaml.safe_load((CONFIG / "settings.yaml").read_text()).get("area_step", 20))
+    return int(yaml.safe_load((CONFIG / "settings.yaml").read_text(encoding="utf-8")).get("area_step", 20))
 
 
 def write_step(step):
     path = CONFIG / "settings.yaml"
-    text = path.read_text()
+    text = path.read_text(encoding="utf-8")
     line = f"area_step: {step}"
     if re.search(r"(?m)^area_step:", text):
         text = re.sub(r"(?m)^area_step:\s*\d+", line, text)
     else:
         text = text.rstrip("\n") + f"\n\n{line}             # raise the Start Area by this much once every Tune-up item is maxed\n"
-    path.write_text(text)
+    path.write_text(text, encoding="utf-8")
 
 
 # ---------------------------------------------------------------- widgets
@@ -194,7 +194,7 @@ class SettingsWindow:
         self.top.title("MLGG · Settings")
         self.top.geometry("700x620")
         self.top.minsize(600, 560)
-        sans = g.pick_font(self.top, "Noto Sans", "Cantarell", "DejaVu Sans")
+        sans = g.pick_font(self.top, "Noto Sans", "Cantarell", "DejaVu Sans", "Segoe UI")
         self.f_body, self.f_small = (sans, 10), (sans, 9)
         self.f_btn, self.f_head = (sans, 10, "bold"), (sans, 13, "bold")
 

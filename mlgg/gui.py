@@ -4,6 +4,7 @@ The bot runs as its own process (python -m mlgg), exactly as from a terminal; th
 only shows its output. Stop asks it to finish cleanly (same as stop.sh) and only kills it
 if it hasn't stopped after STOP_GRACE seconds.
 """
+import os
 import queue
 import re
 import subprocess
@@ -15,9 +16,7 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-ROOT = Path(__file__).resolve().parent.parent
-STOP_FILE = ROOT / "STOP"
-UNKNOWN_DIR = ROOT / "unknown"
+from .paths import APP_DIR as ROOT, FROZEN, STOP_FILE, UNKNOWN_DIR  # noqa: E402
 STOP_GRACE = 15        # seconds to wait for a clean stop before killing the bot
 MAX_LINES = 5000       # older log lines are dropped from the window (logs/bot.log keeps all)
 
@@ -75,8 +74,8 @@ class App:
         self.stop_asked_at = None
         self.ore_total = 0
 
-        sans = pick_font(root, "Noto Sans", "Cantarell", "DejaVu Sans")
-        mono = pick_font(root, "Noto Sans Mono", "DejaVu Sans Mono")
+        sans = pick_font(root, "Noto Sans", "Cantarell", "DejaVu Sans", "Segoe UI")
+        mono = pick_font(root, "Noto Sans Mono", "DejaVu Sans Mono", "Cascadia Mono", "Consolas")
         f_title = (sans, 15, "bold")
         f_small = (sans, 8, "bold")
         f_body = (sans, 10)
@@ -189,9 +188,16 @@ class App:
         if self.proc and self.proc.poll() is None:
             return
         STOP_FILE.unlink(missing_ok=True)
-        cmd = [sys.executable, "-u", "-m", "mlgg"] + (["--dry-run"] if self.dry.get() else [])
+        if FROZEN:  # the Windows exe: its bot companion sits next to it
+            cmd = [str(ROOT / "mlgg-bot.exe")]
+        else:
+            cmd = [sys.executable, "-u", "-m", "mlgg"]
+        cmd += ["--dry-run"] if self.dry.get() else []
+        extra = {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # no console window
+        env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
         self.proc = subprocess.Popen(cmd, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                     text=True, bufsize=1)
+                                     text=True, encoding="utf-8", errors="replace", bufsize=1,
+                                     env=env, **extra)
         threading.Thread(target=self.read_output, args=(self.proc,), daemon=True).start()
         self.stop_asked_at = None
         self.ore_total = 0
@@ -221,8 +227,11 @@ class App:
 
     def open_unknown(self):
         UNKNOWN_DIR.mkdir(exist_ok=True)
-        subprocess.Popen(["xdg-open", str(UNKNOWN_DIR)], stdout=subprocess.DEVNULL,
-                         stderr=subprocess.DEVNULL)
+        if sys.platform == "win32":
+            os.startfile(UNKNOWN_DIR)
+        else:
+            subprocess.Popen(["xdg-open", str(UNKNOWN_DIR)], stdout=subprocess.DEVNULL,
+                             stderr=subprocess.DEVNULL)
 
     def open_settings(self):
         from .settings_window import SettingsWindow
@@ -302,6 +311,14 @@ class App:
 
 
 def main():
+    from .paths import ensure_config
+    ensure_config()
+    if sys.platform == "win32":
+        try:  # sharp text on high-DPI screens
+            import ctypes
+            ctypes.windll.shcore.SetProcessDpiAwareness(2)
+        except Exception:
+            pass
     root = tk.Tk()
     App(root)
     root.mainloop()

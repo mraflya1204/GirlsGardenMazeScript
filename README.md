@@ -22,6 +22,18 @@ rather than click it. The full log is also in `logs/bot.log`.
 
 Start it from any Maze Dive screen. The bot moves your real mouse pointer, so don't use the mouse while it runs.
 
+## Windows
+
+The same bot runs on Windows: download `MLGG-windows.zip` (GitHub: Actions → **Windows build**,
+or a release), unzip it anywhere and open `MLGG.exe`. Its `README.txt` has the details:
+the game in windowed mode (the bot resizes it to the 1920x1002 shape it was made for; turn
+off with `fit_game_window: false`), Tesseract OCR, and `stop.bat`. Config, logs and
+`unknown/` live next to `MLGG.exe`.
+
+To build it yourself on Windows: install Python 3.12 and Tesseract OCR, then run
+`windows\build.bat` (result: `dist\MLGG-windows.zip`). Only `mlgg/game_windows.py`
+(capture, mouse, stop key) differs from Linux (`mlgg/game_linux.py`); everything else is shared.
+
 ## Stop
 
 - Press **Stop** in the window (the bot finishes its current step; it's killed if it hasn't stopped after 15 s).

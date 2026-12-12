@@ -7,7 +7,7 @@ import cv2
 import numpy as np
 import pytesseract
 
-TEMPLATE_DIR = Path(__file__).resolve().parent.parent / "templates"
+from .paths import TEMPLATE_DIR  # noqa: E402
 _cache: dict[str, np.ndarray] = {}
 _masks: dict[str, np.ndarray | None] = {}
 

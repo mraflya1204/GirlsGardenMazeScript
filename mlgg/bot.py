@@ -2,6 +2,7 @@
 import difflib
 import logging
 import re
+import sys
 import time
 from datetime import datetime
 from pathlib import Path
@@ -13,9 +14,9 @@ import yaml
 from . import vision as v
 from .game import REF_H, Game, GameNotFound, StopKey
 
-ROOT = Path(__file__).resolve().parent.parent
-STOP_FILE = ROOT / "STOP"
-UNKNOWN_DIR = ROOT / "unknown"
+from .paths import APP_DIR as ROOT, CONFIG_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
+
+STOP_SCRIPT = "stop.bat" if sys.platform == "win32" else "stop.sh"
 log = logging.getLogger("mlgg")
 
 
@@ -153,7 +154,8 @@ class Bot:
         self.supports = support_priority
         self.helpers = helper_priority
         self.dry = dry_run
-        self.game = Game(settings["window_title"], settings["x_display"])
+        self.game = Game(settings["window_title"], settings.get("x_display", ":0"),
+                         fit_window=settings.get("fit_game_window", True))
         self.runs = 0
         self.ore_log = []
         self.last_img = None
@@ -921,10 +923,10 @@ class Bot:
         STOP_FILE.unlink(missing_ok=True)
         key = self.s.get("stop_key", "End")
         try:
-            self.stop_key = StopKey(self.s["x_display"], key)
+            self.stop_key = StopKey(self.s.get("x_display", ":0"), key, window_title=self.s["window_title"])
             self.stop_key.start()
         except Exception as err:  # someone else holds the key: stop.sh / Ctrl+C still work
-            log.info("couldn't reserve the %s key (%s) — use stop.sh or Ctrl+C", key, err)
+            log.info("couldn't reserve the %s key (%s) — use %s or Ctrl+C", key, err, STOP_SCRIPT)
         self.game.find_window()
         if not self.dry:
             self.game.open_input()
@@ -934,8 +936,8 @@ class Bot:
         last_popup_try = 0.0
         last_notice_check = 0.0
         prev_small, static_since = None, time.time()
-        log.info("bot started%s — press %s in the game (or run stop.sh / Ctrl+C) to stop",
-                 " (dry run)" if self.dry else "", key)
+        log.info("bot started%s — press %s in the game (or run %s / Ctrl+C) to stop",
+                 " (dry run)" if self.dry else "", key, STOP_SCRIPT)
         try:
             while True:
                 img = self.look()
@@ -1021,8 +1023,8 @@ SUPPORT_ATTRIBUTES = ("Cute", "Aggressive", "Smart", "Shy")
 
 
 def load_config():
-    settings = yaml.safe_load((ROOT / "config" / "settings.yaml").read_text())
-    relics = yaml.safe_load((ROOT / "config" / "relic_priority.yaml").read_text())["priority"]
+    settings = yaml.safe_load((CONFIG_DIR / "settings.yaml").read_text(encoding="utf-8"))
+    relics = yaml.safe_load((CONFIG_DIR / "relic_priority.yaml").read_text(encoding="utf-8"))["priority"]
     supports, helpers, borrow = load_support_units()
     settings["borrow_support"] = borrow
     settings["shop_order"] = load_shop_order()
@@ -1034,7 +1036,7 @@ def load_support_units():
     - the cards to pick on "Select type/attribute for Support": each unit's type and
       attribute, in list order (Physical, Cute, …), and
     - the helpers to Join: each unit's name (card title), owner and rarity."""
-    data = yaml.safe_load((ROOT / "config" / "support.yaml").read_text())
+    data = yaml.safe_load((CONFIG_DIR / "support.yaml").read_text(encoding="utf-8"))
     borrow = data.get("borrow", True) is not False
     units = data.get("units") or []
     supports, helpers = [], []
@@ -1056,7 +1058,7 @@ def load_support_units():
 
 def load_shop_order():
     """config/shop_priority.yaml, checked so a typo fails at start-up, not mid-shop."""
-    order = yaml.safe_load((ROOT / "config" / "shop_priority.yaml").read_text())["order"] or []
+    order = yaml.safe_load((CONFIG_DIR / "shop_priority.yaml").read_text(encoding="utf-8"))["order"] or []
     active = []
     for step in order:
         menu = step.get("menu")
