@@ -26,5 +26,10 @@ files in config\. Changes apply from the next Start.
 
 Logs: logs\bot.log. Screens the bot didn't know: unknown\ (the Screenshots link).
 
+Updates: when a newer version is on GitHub, MLGG shows "Update to vX" at the top.
+Click it (with the bot stopped): MLGG downloads it, checks it, closes, installs it
+and opens again. Your config\, logs\ and unknown\ are kept, and the downloaded zip
+is deleted. Turn the check off with check_updates: false in config\settings.yaml.
+
 If clicks do nothing: if the game runs as administrator, run MLGG.exe as
 administrator too (Windows blocks input from a normal program to an elevated one).

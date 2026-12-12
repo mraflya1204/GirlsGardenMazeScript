@@ -2,6 +2,7 @@
 window_title: "MUV-LUV GIRLS GARDEN X"
 x_display: ":0"          # Linux only
 fit_game_window: true     # Windows only: resize the game window to the 1920x1002 shape
+check_updates: true       # Windows exe: offer new versions from GitHub releases when MLGG opens
 
 poll_interval: 1.0        # seconds between screen checks
 after_click_wait: 1.0     # seconds to wait after a click before looking again

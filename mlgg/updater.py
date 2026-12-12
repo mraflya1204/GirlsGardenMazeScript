@@ -1,0 +1,164 @@
+"""Auto-update for the Windows exe, from the GitHub releases of this project.
+
+  check()    the latest release, if it's newer than this build (None otherwise)
+  prepare()  download its MLGG-windows.zip, check it against the release's
+             MLGG-windows.zip.sha256, unpack it, delete the zip, write the update script
+  launch()   start that script; the caller then closes MLGG
+
+The script (a .bat in APP_DIR/_update) waits for MLGG to close, replaces the program files
+(MLGG.exe, mlgg-bot.exe, _internal/, tesseract/, README.txt, stop.bat) and keeps config/,
+logs/ and unknown/. It then reopens MLGG and deletes _update, itself included.
+"""
+import hashlib
+import json
+import re
+import shutil
+import subprocess
+import urllib.request
+import zipfile
+
+from .paths import APP_DIR, FROZEN
+from .version import VERSION
+
+DEFAULT_REPO = "mraflya1204/GirlsGardenMazeScript"
+ASSET = "MLGG-windows.zip"
+UPDATE_DIR = APP_DIR / "_update"
+TIMEOUT = 20
+API = "https://api.github.com/repos/{repo}/releases/latest"
+HEADERS = {"User-Agent": "MLGG-updater", "Accept": "application/vnd.github+json"}
+
+
+def parse(tag):
+    """'v1.2.3' -> (1, 2, 3); None if it isn't a version number."""
+    m = re.fullmatch(r"v?(\d+(?:\.\d+)*)", str(tag).strip())
+    return tuple(int(p) for p in m.group(1).split(".")) if m else None
+
+
+def is_newer(tag, current=VERSION):
+    new, cur = parse(tag), parse(current)
+    if new is None:
+        return False
+    return cur is None or new > cur  # a "dev" build updates to any release
+
+
+def _get(url):
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r:
+        return r.read()
+
+
+def check(repo=DEFAULT_REPO):
+    """{'tag', 'zip_url', 'sha_url', 'size'} of the latest release if it's newer, else None."""
+    data = json.loads(_get(API.format(repo=repo)))
+    tag = data.get("tag_name", "")
+    assets = {a["name"]: a for a in data.get("assets", [])}
+    if not is_newer(tag) or ASSET not in assets or ASSET + ".sha256" not in assets:
+        return None
+    return {"tag": tag, "zip_url": assets[ASSET]["browser_download_url"],
+            "sha_url": assets[ASSET + ".sha256"]["browser_download_url"],
+            "size": assets[ASSET].get("size", 0)}
+
+
+def prepare(release, progress=lambda done, total: None):
+    """Download, verify and unpack the update into _update/new. Returns that folder."""
+    shutil.rmtree(UPDATE_DIR, ignore_errors=True)
+    UPDATE_DIR.mkdir(parents=True)
+    zip_path = UPDATE_DIR / ASSET
+    want = _get(release["sha_url"]).decode("ascii", "replace").split()[0].lower()
+    if not re.fullmatch(r"[0-9a-f]{64}", want):
+        raise RuntimeError("the release's checksum file is not valid")
+    sha = hashlib.sha256()
+    req = urllib.request.Request(release["zip_url"], headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=TIMEOUT) as r, open(zip_path, "wb") as f:
+        total = int(r.headers.get("Content-Length") or release.get("size") or 0)
+        done = 0
+        while chunk := r.read(1 << 16):
+            f.write(chunk)
+            sha.update(chunk)
+            done += len(chunk)
+            progress(done, total)
+    if sha.hexdigest() != want:
+        shutil.rmtree(UPDATE_DIR, ignore_errors=True)
+        raise RuntimeError("the download doesn't match the release's checksum — not installed")
+    new = UPDATE_DIR / "new"
+    with zipfile.ZipFile(zip_path) as z:
+        for name in z.namelist():  # never write outside the update folder
+            target = (new / name).resolve()
+            if new.resolve() not in target.parents and target != new.resolve():
+                raise RuntimeError(f"unsafe path in the update: {name}")
+        z.extractall(new)
+    zip_path.unlink()  # the zip isn't needed once unpacked
+    root = new / "MLGG" if (new / "MLGG").is_dir() else new  # the zip holds an MLGG\ folder
+    if not (root / "MLGG.exe").exists() or not (root / "mlgg-bot.exe").exists():
+        shutil.rmtree(UPDATE_DIR, ignore_errors=True)
+        raise RuntimeError("the update doesn't contain MLGG.exe and mlgg-bot.exe")
+    write_script(root)
+    return root
+
+
+def write_script(new_root):
+    """The .bat that swaps the files once MLGG has closed (a running exe can't be replaced)."""
+    app, upd = str(APP_DIR), str(UPDATE_DIR)
+    lines = [
+        "@echo off",
+        "chcp 65001 >nul",  # the paths are written as UTF-8
+        "title Updating MLGG",
+        f'set "APP={app}"',
+        f'set "NEW={new_root}"',
+        f'set "UPD={upd}"',
+        'cd /d "%APP%"',  # not inside _update: a folder in use can't be deleted at the end
+        "echo Updating MLGG - please wait, don't close this window.",
+        # keep the old exes: if one can't be replaced, they're put back and nothing changes
+        'mkdir "%UPD%\\old" 2>nul',
+        'copy /y "%APP%\\MLGG.exe" "%UPD%\\old\\" >nul 2>nul',
+        'copy /y "%APP%\\mlgg-bot.exe" "%UPD%\\old\\" >nul 2>nul',
+        "set /a tries=0",
+        ":wait",  # until MLGG and the bot have closed (a running exe can't be deleted)
+        'del /f /q "%APP%\\MLGG.exe" 2>nul',
+        'del /f /q "%APP%\\mlgg-bot.exe" 2>nul',
+        'if not exist "%APP%\\MLGG.exe" if not exist "%APP%\\mlgg-bot.exe" goto swap',
+        "set /a tries+=1",
+        "if %tries% geq 60 goto restore",
+        "ping -n 2 127.0.0.1 >nul",
+        "goto wait",
+        ":restore",
+        'if not exist "%APP%\\MLGG.exe" copy /y "%UPD%\\old\\MLGG.exe" "%APP%\\" >nul',
+        'if not exist "%APP%\\mlgg-bot.exe" copy /y "%UPD%\\old\\mlgg-bot.exe" "%APP%\\" >nul',
+        "echo.",
+        "echo MLGG or the bot is still running, so the update was not installed.",
+        "echo Close every MLGG window and click Update again. Nothing was changed.",
+        'rmdir /s /q "%UPD%\\new" 2>nul',
+        "pause",
+        "exit /b 1",
+        ":swap",
+        'if exist "%APP%\\_internal" rmdir /s /q "%APP%\\_internal"',
+        'if exist "%NEW%\\tesseract" if exist "%APP%\\tesseract" rmdir /s /q "%APP%\\tesseract"',
+        # config\ is never copied over: the user's settings stay (new defaults ship inside _internal)
+        'if exist "%NEW%\\config" rmdir /s /q "%NEW%\\config"',
+        'xcopy /e /i /q /y "%NEW%" "%APP%" >nul || goto failed',
+        'start "" "%APP%\\MLGG.exe"',
+        '(goto) 2>nul & rmdir /s /q "%UPD%"',  # delete the update folder, this script included
+        ":failed",
+        "echo.",
+        "echo The update could not be copied into place.",
+        "echo The new version is in %NEW% - copy its contents into %APP% by hand.",
+        "pause",
+    ]
+    (UPDATE_DIR / "apply_update.bat").write_text("\r\n".join(lines) + "\r\n", encoding="utf-8")
+
+
+def launch():
+    """Start the update script in its own console window. The caller must then exit."""
+    script = UPDATE_DIR / "apply_update.bat"
+    subprocess.Popen(["cmd", "/c", str(script)], cwd=str(APP_DIR),
+                     creationflags=0x00000010 | 0x00000200)  # new console, new process group
+
+
+def clean_leftovers():
+    """Remove what a failed or interrupted update left behind (MLGG isn't updating now)."""
+    shutil.rmtree(UPDATE_DIR, ignore_errors=True)
+
+
+def available():
+    """Updating only makes sense for the Windows exe."""
+    return FROZEN

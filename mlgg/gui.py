@@ -16,7 +16,9 @@ from pathlib import Path
 from tkinter import font as tkfont
 from tkinter import ttk
 
-from .paths import APP_DIR as ROOT, FROZEN, STOP_FILE, UNKNOWN_DIR  # noqa: E402
+from . import updater
+from .paths import APP_DIR as ROOT, CONFIG_DIR, FROZEN, STOP_FILE, UNKNOWN_DIR  # noqa: E402
+from .version import VERSION
 STOP_GRACE = 15        # seconds to wait for a clean stop before killing the bot
 MAX_LINES = 5000       # older log lines are dropped from the window (logs/bot.log keeps all)
 
@@ -71,8 +73,11 @@ class App:
         self.root = root
         self.proc = None
         self.lines = queue.Queue()
+        self.calls = queue.Queue()  # work from other threads, run on the window's thread
         self.stop_asked_at = None
         self.ore_total = 0
+        self.release = None  # a newer release, once found
+        self.updating = False
 
         sans = pick_font(root, "Noto Sans", "Cantarell", "DejaVu Sans", "Segoe UI")
         mono = pick_font(root, "Noto Sans Mono", "DejaVu Sans Mono", "Cascadia Mono", "Consolas")
@@ -94,9 +99,13 @@ class App:
         tk.Label(header, text="Maze Dive", font=f_title, bg=BG, fg=TEXT).pack(side="left")
         tk.Label(header, text="  Muv-Luv Girls Garden X", font=f_body, bg=BG, fg=MUTED).pack(
             side="left", pady=(4, 0))
+        tk.Label(header, text="  " + VERSION, font=f_small, bg=BG, fg=FAINT).pack(side="left", pady=(6, 0))
         self.pill = tk.Label(header, text="●  Stopped", font=f_btn, bg=SURFACE_HI, fg=MUTED,
                              padx=12, pady=4)
         self.pill.pack(side="right")
+        # "Update to vX" appears here once a newer release is found (Windows exe only)
+        self.update_lbl = tk.Label(header, font=f_btn, bg=BG, fg=AMBER, cursor="hand2", padx=12)
+        self.update_lbl.bind("<Button-1>", lambda _: self.update_clicked())
 
         # Stat cards
         cards = tk.Frame(root, bg=BG)
@@ -161,6 +170,81 @@ class App:
         self.log.tag_config("gui", foreground=MUTED)
 
         self.root.after(100, self.pump)
+        if updater.available():
+            updater.clean_leftovers()
+        if updater.available() and self.setting("check_updates", True) is not False:
+            threading.Thread(target=self.check_update, daemon=True).start()
+
+    # ------------------------------------------------------------------ updates
+    def setting(self, key, default):
+        try:
+            import yaml
+            s = yaml.safe_load((CONFIG_DIR / "settings.yaml").read_text(encoding="utf-8")) or {}
+            return s.get(key, default)
+        except Exception:
+            return default
+
+    def check_update(self):
+        try:
+            release = updater.check()
+        except Exception as err:  # offline, GitHub down, rate limit: just don't offer one
+            self.calls.put(lambda: self.add(f"--- couldn't check for updates ({err}) ---", "gui"))
+            return
+        if release:
+            self.calls.put(lambda: self.offer_update(release))
+
+    def offer_update(self, release):
+        self.release = release
+        self.update_lbl.config(text=f"⬆  Update to {release['tag']}")
+        self.update_lbl.pack(side="right")
+        self.add(f"--- {release['tag']} is available (this is {VERSION}): click Update to install it ---", "run")
+
+    def update_clicked(self):
+        from tkinter import messagebox
+        if self.updating or not self.release:
+            return
+        if self.proc and self.proc.poll() is None:
+            messagebox.showinfo("Update", "Stop the bot first, then click Update again.", parent=self.root)
+            return
+        size = self.release.get("size", 0) / 1048576
+        if not messagebox.askyesno(
+                "Update MLGG",
+                f"Download and install {self.release['tag']} ({size:.0f} MB)?\n\n"
+                "MLGG closes, updates and opens again. Your config, logs and screenshots are kept.",
+                parent=self.root):
+            return
+        self.updating = True
+        self.start_btn.set_enabled(False)
+        self.update_lbl.config(text="Downloading…", cursor="")
+        threading.Thread(target=self.do_update, daemon=True).start()
+
+    def do_update(self):
+        last = [0]
+
+        def progress(done, total):
+            pct = int(done * 100 / total) if total else 0
+            if pct != last[0]:
+                last[0] = pct
+                self.calls.put(lambda: self.update_lbl.config(text=f"Downloading… {pct}%"))
+        try:
+            updater.prepare(self.release, progress)
+        except Exception as err:
+            msg = str(err)
+
+            def failed():
+                self.updating = False
+                self.start_btn.set_enabled(True)
+                self.update_lbl.config(text=f"⬆  Update to {self.release['tag']}", cursor="hand2")
+                self.add(f"--- update failed: {msg} ---", "stop")
+            self.calls.put(failed)
+            return
+
+        def install():
+            self.add("--- installing the update: MLGG will reopen ---", "run")
+            self.root.update()
+            updater.launch()
+            self.root.destroy()
+        self.calls.put(install)
 
     def toggle_dry(self):
         if not (self.proc and self.proc.poll() is None):
@@ -185,6 +269,8 @@ class App:
 
     # ------------------------------------------------------------------ bot process
     def start(self):
+        if self.updating:
+            return
         if self.proc and self.proc.poll() is None:
             return
         STOP_FILE.unlink(missing_ok=True)
@@ -252,6 +338,11 @@ class App:
 
     # ------------------------------------------------------------------ display
     def pump(self):
+        try:
+            while True:
+                self.calls.get_nowait()()
+        except queue.Empty:
+            pass
         try:
             while True:
                 line = self.lines.get_nowait()

@@ -30,6 +30,14 @@ the game in windowed mode (the bot resizes it to the 1920x1002 shape it was made
 off with `fit_game_window: false`), Tesseract OCR, and `stop.bat`. Config, logs and
 `unknown/` live next to `MLGG.exe`.
 
+**Releases and updates:** push a version tag (`git tag v1.1 && git push origin v1.1`) and the
+workflow publishes a release with the zip and its SHA-256 checksum. Builds from a tag know their
+version; `MLGG.exe` checks the latest release when it opens and offers **Update to vX** — it
+downloads the zip, checks it against the checksum, deletes it once unpacked, closes, swaps the
+program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`mlgg/updater.py`). If MLGG
+or the bot is still running, the swap gives up after a minute and changes nothing.
+`check_updates: false` turns the check off.
+
 To build it yourself on Windows: install Python 3.12 and Tesseract OCR, then run
 `windows\build.bat` (result: `dist\MLGG-windows.zip`). Only `mlgg/game_windows.py`
 (capture, mouse, stop key) differs from Linux (`mlgg/game_linux.py`); everything else is shared.

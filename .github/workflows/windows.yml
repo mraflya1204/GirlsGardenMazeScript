@@ -1,6 +1,7 @@
 # Builds the Windows version (MLGG-windows.zip) on GitHub's Windows machines.
 # Run it from the Actions tab ("Run workflow"), or push a tag like v1.0 to also attach
-# the zip to a GitHub release.
+# the zip to a GitHub release. Release builds carry the tag as their version, and
+# MLGG.exe offers to update itself to the newest release (mlgg/updater.py).
 name: Windows build
 
 on:
@@ -21,15 +22,28 @@ jobs:
           python-version: "3.12"
       - name: Install Tesseract OCR (bundled into the zip)
         run: choco install tesseract --no-progress -y
+      - name: Stamp the version (release tags only; other builds are "dev")
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: pwsh
+        run: Set-Content -Encoding utf8 mlgg\_version.py "VERSION = `"${{ github.ref_name }}`""
       - name: Build
         shell: cmd
         run: windows\build.bat
+      - name: Checksum (the auto-updater checks downloads against it)
+        shell: pwsh
+        run: |
+          $h = (Get-FileHash dist\MLGG-windows.zip -Algorithm SHA256).Hash.ToLower()
+          Set-Content -NoNewline -Encoding ascii dist\MLGG-windows.zip.sha256 "$h  MLGG-windows.zip"
       - uses: actions/upload-artifact@v4
         with:
           name: MLGG-windows
-          path: dist/MLGG-windows.zip
+          path: |
+            dist/MLGG-windows.zip
+            dist/MLGG-windows.zip.sha256
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
-          files: dist/MLGG-windows.zip
+          files: |
+            dist/MLGG-windows.zip
+            dist/MLGG-windows.zip.sha256
