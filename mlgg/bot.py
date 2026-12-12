@@ -695,8 +695,28 @@ class Bot:
                 self.wait(1.0)
         raise Stop("left the shop unexpectedly", True)
 
+    def menu_active(self, img, key):
+        """The selected menu button on the left is drawn blue (the others are white)."""
+        x, y = MENU[key]
+        b, g, r = v.mean_bgr(img, (x - 70, y - 40, 140, 80))
+        return b > 220 and r < 90
+
     def open_menu(self, key):
+        # The shop can still be fading in when it's first recognised, and a click then is
+        # ignored: wait until the picture stops changing before pressing the menu.
+        prev = None
+        for _ in range(10):
+            img = self.shop_look()
+            small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (96, 50)).astype(np.int16)
+            if prev is not None and np.abs(small - prev).mean() <= 2.0:
+                break
+            prev = small
+            self.wait(0.5)
         self.click(MENU[key], "shop", f"menu {key}")
+        for _ in range(6):  # give the menu time to switch before touching its tabs
+            if self.menu_active(self.shop_look(), key):
+                return
+            self.wait(0.5)
 
     def open_type_tab(self, name, x, active_tpl):
         for _ in range(3):
