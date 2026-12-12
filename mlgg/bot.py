@@ -763,11 +763,13 @@ class Bot:
                      " → ".join(f"{s['menu']} ({', '.join(s['tabs'])})" if s.get("tabs") else s["menu"]
                                 for s in self.s["shop_order"]))
             return True
-        log.info("shop: %s Ore to spend", self.ore(img))
+        ore = self.ore(img)
+        log.info("shop: %s Ore to spend", ore)
         self.not_maxed = False
         # Daily is skipped (user's choice).
-        # Order from config/shop_priority.yaml. Stops early once the Ore is gone.
-        if (all(self.upgrade_menu(step["menu"], MENU_SLOTS[step["menu"]], step.get("tabs", ()))
+        # Order from config/shop_priority.yaml. Stops early once the Ore is gone;
+        # with no Ore at all, straight to Done.
+        if ore != 0 and (all(self.upgrade_menu(step["menu"], MENU_SLOTS[step["menu"]], step.get("tabs", ()))
                 for step in self.s["shop_order"])
                 and not self.not_maxed):
             log.info("every Tune-up item is maxed — the start area will be raised by %d",
@@ -778,8 +780,14 @@ class Bot:
         if not pos:
             raise Stop("could not find the Done button", True)
         self.click(pos, "shop", "Done")
-        # Leaving with Ore left (everything maxed) asks "Quit with Tatsumiya Ore remaining?".
-        # The main loop sees that dialog next and presses OK (on_quit_ore_dialog).
+        # The shop can take a while to fade out: wait until it's gone, so a last frame of it
+        # isn't taken for a new visit. Leaving with Ore left (everything maxed) asks "Quit with
+        # Tatsumiya Ore remaining?"; the main loop sees that dialog next and presses OK.
+        deadline = time.time() + 15
+        while time.time() < deadline:
+            self.wait(1.0)
+            if self.identify(self.look()) != "shop":
+                break
         return True
 
     def handlers(self):
@@ -878,7 +886,9 @@ class Bot:
                         last_popup_try = now
                         self.try_close_popup(img)  # its button may be hidden behind a pop-up
                     limit = {"battle": self.s["battle_timeout"],
-                             "loading": self.s.get("loading_timeout", 120)}.get(screen, self.s["stuck_timeout"])
+                             "loading": self.s.get("loading_timeout", 120),
+                             # Maze Dive can sit under a LOADING banner for a while after the shop
+                             "maze_dive": self.s.get("loading_timeout", 120)}.get(screen, self.s["stuck_timeout"])
                     if screen != "shop" and now - since > limit:
                         raise Stop(f"stuck on {screen} for {int(now - since)}s", True)
                     if screen == "shop":
