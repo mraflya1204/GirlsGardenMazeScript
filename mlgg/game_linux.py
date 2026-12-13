@@ -245,8 +245,8 @@ class Game:
     def _click_gamescope(self, sx, sy, verify):
         """Click inside gamescope's own X server with XTest (nothing else lives there, so
         nothing can cover the game). Like a hand: the pointer comes in from a slightly different
-        side each time, lands a pixel or two off and is held a slightly different time."""
-        tx, ty = (round(v) for v in hz.spot(sx, sy))
+        side each time and is held a slightly different time."""
+        tx, ty = sx, sy
         ox, oy = random.randint(-30, -12) * random.choice((1, -1)), random.randint(-8, 8)
         for f in (1.0, 0.45, 0.0):  # Unity only registers the press after the pointer hovered it
             xtest.fake_input(self.dpy, X.MotionNotify, x=max(round(tx + ox * f), 0), y=max(round(ty + oy * f), 0))

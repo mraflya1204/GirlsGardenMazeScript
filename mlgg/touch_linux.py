@@ -203,16 +203,16 @@ out = {w: w, h: h};""")
         self.ui = self.pointer = None
 
     def tap(self, sx: float, sy: float):
-        """One finger down near screen (sx, sy), held a moment, up. Like a person's finger it lands
-        a pixel or two off, with its own size and pressure, wobbles a little and lifts after a
-        slightly different time each press (humanize.py)."""
+        """One finger down at screen (sx, sy), held a moment, up. Like a person's finger it has its
+        own size and pressure each press, wobbles a little and lifts after a slightly different
+        time (humanize.py; where it lands is picked by the bot, see Bot.click)."""
         o = self.output
 
         def to_abs(px, py):
             return (round(min(max((px - o["x"]) / max(o["w"] - 1, 1), 0), 1) * ABS_MAX),
                     round(min(max((py - o["y"]) / max(o["h"] - 1, 1), 0), 1) * ABS_MAX))
 
-        px, py = hz.spot(sx, sy)
+        px, py = sx, sy
         X, Y = to_abs(px, py)
         major = hz.tip() * 9 + random.randint(-4, 4)          # contact size, abstract units
         minor = max(8, major - random.randint(2, 10))

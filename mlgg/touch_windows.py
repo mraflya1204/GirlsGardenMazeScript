@@ -283,10 +283,10 @@ class TouchPad:
                 focus = user32.GetForegroundWindow()
                 before = self.downs
                 fx, fy = anchor
-                # The game's finger varies like a person's: where it lands (a pixel or two off),
-                # its tip size, pressure, timing and a wobble while held. The anchor's finger stays
+                # The game's finger varies like a person's: tip size, pressure, timing and a
+                # wobble while held (where it lands is picked by the bot, see Bot.click). The anchor's finger stays
                 # small and exact so it never strays off the 8 px anchor window.
-                gx, gy = (round(v) for v in hz.spot(x, y))
+                gx, gy = x, y
                 r, p = hz.tip(), hz.pressure(26000, 34000)
                 self._inject(_finger(0, fx, fy, PRESSED, 1))
                 time.sleep(hz.gap())

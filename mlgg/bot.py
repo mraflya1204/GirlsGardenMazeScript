@@ -11,6 +11,7 @@ import cv2
 import numpy as np
 import yaml
 
+from . import humanize as hz
 from . import vision as v
 from .game import REF_H, Game, GameNotFound, StopKey
 
@@ -184,6 +185,7 @@ class Bot:
         self.relic_wait_since = time.time()
         self.not_maxed = False
         self.last_action = (None, 0.0)
+        self.last_press = (None, 0.0, 0)   # (screen, label), when, how many presses in a row
         self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"}
         # per-battle state
         self.speed_clicks = 0
@@ -241,7 +243,19 @@ class Bot:
         if self.dry:
             log.info("[dry-run] would click %s at %s", label, pt)
             return
-        log.info("click %s at %s", label, pt)
+        # Land around the button's centre like a finger does. If this button was just pressed
+        # and is being pressed again, the last press didn't take: aim closer to the centre.
+        now = time.time()
+        last_key, last_at, tries = self.last_press
+        tries = tries + 1 if last_key == (screen, label) and now - last_at < 30 else 1
+        self.last_press = ((screen, label), now, tries)
+        x, y = hz.spot(*pt, hz.spread_for(tries))
+        at = (min(max(round(x), 0), 1919), min(max(round(y), 0), REF_H - 1))
+        if any(inside(at, rect) for rect in FORBIDDEN.get(screen, [])):
+            at = pt  # never let the spread reach a protected area
+        log.info("click %s at %s%s", label, pt,
+                 f" (pressed {at}{', try %d' % tries if tries > 1 else ''})" if at != pt or tries > 1 else "")
+        pt = at
         # Right before pressing, make sure the game still shows the screen this click is for:
         # a click meant for one screen must never land on the next one.
         verify = None
