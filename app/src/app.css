@@ -8,7 +8,7 @@
 /* ------------------------------------------------------------------ tokens */
 :root {
   --title: "Mochiy Pop One", sans-serif;
-  --symbols: "Noto Sans Symbols 2", "Segoe UI Symbol", "DejaVu Sans", sans-serif;
+  --symbols: "Noto Sans Symbols 2", "Segoe UI Symbol", "Segoe UI", "Yu Gothic UI", "DejaVu Sans", sans-serif;
   --r-panel: 26px; --r-pill: 999px; --r-field: 14px;
   --ease-bounce: cubic-bezier(.34, 1.56, .64, 1);
 }
@@ -19,9 +19,9 @@
   --dot: rgba(255, 143, 190, .16); --stripe: rgba(255, 255, 255, .55);
   --panel: rgba(255, 255, 255, .56); --panel-solid: #fffafd; --panel-edge: #ffc9df; --panel-edge-2: #ffffff;
   --panel-sunk: rgba(255, 240, 247, .8);
-  --ink: #3a2140; --ink-soft: #6b5174; --ink-faint: #8a7192;
+  --ink: #3a2140; --ink-soft: #6b5174; --ink-faint: #7a6481;
   --pink: #ff5fa2; --pink-deep: #c81d6e; --pink-soft: #ffd6e8; --pink-glow: rgba(255, 95, 162, .28);
-  --sky: #2f86c9; --lav: #7a5cd6; --mint: #17845c; --peach: #b2620c; --coral: #c8304a;
+  --sky: #2770a8; --lav: #7357cb; --mint: #157a55; --peach: #a1590a; --coral: #c8304a;
   --on-pink: #ffffff;
   --watermark: rgba(255, 95, 162, .085); --kao: rgba(200, 29, 110, .17); --vertical: rgba(122, 92, 214, .30);
   --shadow: 0 10px 30px rgba(200, 29, 110, .12), 0 2px 6px rgba(58, 33, 64, .06);
@@ -421,3 +421,60 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 .stepnum { width: 96px; text-align: center; font-family: var(--title); font-weight: 400; font-size: 34px; border: 0; background: none; outline: none; }
 .stepnum:focus { color: var(--pink-deep); }
 .btn.primary:disabled { box-shadow: none; }
+/* phase 6: light-theme ranks in the deeper pink (small text), keyboard focus */
+.row .rank, .unit .rank { color: var(--pink-deep); }
+:focus-visible { outline: 3px solid var(--pink); outline-offset: 2px; border-radius: 10px; }
+.field:focus-visible, .stepnum:focus-visible { outline: none; }
+.slots { grid-auto-rows: max-content; }
+.tabchip { white-space: nowrap; }
+.tabs { flex-wrap: wrap; row-gap: 8px; }
+/* small windows (down to the 1024 x 700 minimum) */
+@media (max-height: 820px), (max-width: 1280px) {
+  .app { padding: 12px 52px 14px 18px; gap: 14px; }
+  #dive, .counters { gap: 14px; }
+  .talk { padding: 14px 20px; gap: 18px; }
+  .portrait { width: 84px; height: 84px; }
+  .portrait img { width: 68px; height: 68px; }
+  .talk .name { left: 124px; font-size: 17px; }
+  .line { font-size: 18px; }
+  .controls { gap: 8px; min-width: 220px; }
+  .btn { padding: 11px 24px; font-size: 17px; }
+  .counter .num { font-size: clamp(48px, 5vw, 90px); }
+  .slots { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
+  #history { gap: 12px; }
+  #settings { grid-template-columns: 196px 1fr; gap: 16px; }
+  .side button { padding: 10px 14px; gap: 10px; }
+  .support { grid-template-columns: 1fr 340px; gap: 16px; }
+  .menucard { grid-template-columns: 40px 104px auto 1fr auto; gap: 12px; padding: 12px 14px; }
+  .menucard .order { font-size: 28px; }
+  .menucard .mname { font-size: 17px; }
+  #dive { grid-template-rows: minmax(0, 1fr) auto; }
+  .counters, .counter { min-height: 0; }
+  .counter { padding: 16px 20px; }
+  .where-card { padding-left: 24px; gap: 4px; }
+  .where-card .where { font-size: clamp(24px, 2.6vw, 40px); margin-top: 34px; }
+  .counter .num { font-size: clamp(44px, 4.6vw, 80px); }
+  .slot .body { padding: 12px 14px 14px; gap: 10px; }
+  .slot .body b { font-size: 18px; }
+  .support { grid-template-columns: minmax(0, 1fr) 340px; }
+  .support .form { gap: 8px; padding: 16px 18px; }
+  .form .fl { grid-template-columns: 72px 1fr; }
+  .form .acts .btn { padding: 9px 14px; font-size: 14px; }
+  .form .acts .small-btn { padding: 8px 12px; font-size: 13px; }
+  .unit { grid-template-columns: 32px 1fr; }
+  .unit > span:last-child { grid-column: 2; }
+  .where-card .where { padding-right: 96px; }
+  .toolbar { gap: 8px; }
+  .toolbar .chip { padding-left: 14px; padding-right: 14px; }
+  .picker > .chip { white-space: nowrap; }
+  .toolbar .field { width: auto; flex: 1 1 140px; min-width: 120px; }
+  .optcard { gap: 12px; padding: 12px 16px; flex-wrap: wrap; }
+  .optcard .label { min-width: 200px; }
+  .stepnum { width: 70px; font-size: 28px; }
+  .optcard .inline { margin-left: 0; gap: 10px; }
+}
+#log, #settings, #history, .pagewrap, .screen > * { min-width: 0; }
+.small-btn, .btn { white-space: nowrap; }
+.pagewrap > section > .page, .support { min-height: 0; }
+.support .form { overflow: auto; min-height: 0; }
+.form .acts { flex-wrap: wrap; }
