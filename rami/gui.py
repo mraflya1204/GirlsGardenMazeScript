@@ -256,8 +256,9 @@ class App:
         self.draw_alltime()
         root.bind("<Control-Return>", lambda _: self.start())
         root.bind("<Control-KP_Enter>", lambda _: self.start())
-        ui.Tooltip(self.captions["ORE EARNED"], "All-time: the Ore of every session still kept in logs/ "
-                                                 "(the newest 50; see log_keep in settings.yaml)")
+        ui.Tooltip(self.captions["ORE EARNED"], lambda: "All-time: the Ore of every session still kept in "
+                   f"logs/ (the newest {sessions.keep_count({'log_keep': self.setting('log_keep', 50)})}; "
+                   "change it in Settings › Logs)")
 
         self.root.after(100, self.pump)
         self.stop_binds = []
