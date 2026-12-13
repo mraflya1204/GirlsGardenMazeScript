@@ -113,6 +113,14 @@
     setTimeout(() => (copied = false), 1500);
   }
 
+  // History asked for a session: open it once the list is known
+  $effect(() => {
+    const want = app.logRequest;
+    if (!want) return;
+    app.logRequest = null;
+    backend.sessions().then((all) => { const s = all.find((x) => x.name === want); if (s) choose(s); });
+  });
+
   // Ctrl+F: the search box
   function keys(e: KeyboardEvent) {
     if (e.ctrlKey && e.key.toLowerCase() === "f") { e.preventDefault(); searchBox?.focus(); searchBox?.select(); }

@@ -23,7 +23,8 @@ class AppState {
   config = $state<Config | null>(null);
   version = $state("");
   tab = $state<"dive" | "log" | "history" | "settings">("dive");
-  alerts = $state(0);                         // warnings since the Log was last looked at
+  alerts = $state(0);
+  logRequest = $state<string | null>(null);   // History asks the Log to open this session                         // warnings since the Log was last looked at
   private problem = false;
 
   constructor() {

@@ -409,3 +409,5 @@ button:focus:not(:focus-visible) { outline: none; }
 .ghost:disabled { opacity: .4; cursor: default; background: none; }
 .menu button:disabled { color: var(--ink-faint); cursor: default; background: none; }
 .menu { max-height: 60vh; overflow: auto; }
+button.slot { display: block; width: 100%; text-align: left; font: inherit; color: inherit; }
+.seal.live { color: var(--sky); }
