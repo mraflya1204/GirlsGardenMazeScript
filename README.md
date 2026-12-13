@@ -5,14 +5,17 @@ press the stop key.
 
 ## Run
 
-**With a window** (Start / Stop buttons, live log, current screen, runs and Ore earned):
+**With a window** (the game's current screen, Start / Stop, the log, past sessions, settings).
+Build it once (needs Node.js 22+ and Rust; on Linux also the WebKitGTK 4.1 development package),
+then open it:
 
 ```sh
-./gui.sh                            # or: .venv/bin/python -m rami.gui
+cd app && npm ci && npx tauri build --no-bundle && cd ..
+./gui.sh
 ```
 
 `./install-desktop.sh` adds R.A.M.I. to the app menu, with its name and icon in the taskbar
-(run it again after moving the folder).
+(run it again after moving the folder). The window runs the bot with `.venv/bin/python -m rami`.
 
 Keep the window beside the game, not on top of it: if it covers the game, the bot pauses
 rather than click it. Each session (Start → stop) is saved as its own file in `logs/`, named by
@@ -56,9 +59,11 @@ off with `fit_game_window: false`), Tesseract OCR, and `stop.bat`. Config, logs 
 
 **Releases and updates:** push a version tag (`git tag v1.1 && git push origin v1.1`) and the
 workflow publishes a release with the zip and its SHA-256 checksum. Builds from a tag know their
-version; `RAMI.exe` checks the latest release when it opens and offers **Update to vX**: it
+version; `RAMI.exe` checks the latest release when it opens and offers **Update vX** at the top: it
 downloads the zip, checks it against the checksum, deletes it once unpacked, closes, swaps the
-program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`rami/updater.py`). If R.A.M.I.
+program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`rami/updater.py`, which the
+window runs as `rami-bot.exe update check | install`). Installs of v1.1.0, the last version with
+the old window, update into this one the same way. If R.A.M.I.
 or the bot is still running, the swap gives up after a minute and changes nothing.
 `check_updates: false` turns the check off.
 
@@ -70,8 +75,10 @@ update, `MLGG.exe` hands over to `RAMI.exe`, which deletes the two old names, so
 A fresh `RAMI` folder unzipped next to an old `MLGG` folder copies its settings over on first
 start (nothing is deleted).
 
-To build it yourself on Windows: install Python 3.12 and Tesseract OCR, then run
-`windows\build.bat` (result: `dist\RAMI-dev.zip`). Only `rami/game_windows.py`
+To build it yourself on Windows: install Python 3.12, Node.js 22+, Rust (rustup.rs) and
+Tesseract OCR, then run `windows\build.bat` (result: `dist\RAMI-dev.zip`). `RAMI.exe` is the window
+(`app/`, Tauri; it needs Microsoft Edge WebView2, part of Windows 11 and an up-to-date
+Windows 10), `rami-bot.exe` the bot. Only `rami/game_windows.py`
 (capture, mouse, stop key) differs from Linux (`rami/game_linux.py`); everything else is shared.
 
 ## Stop
@@ -120,40 +127,49 @@ screenshot in `unknown/`. Every action is logged to the session's own file in `l
 - `config/support.yaml`: support units to rent, best first: name (card title), owner, rarity,
   type (Physical / EN / Agile) and attribute (Cute / Aggressive / Smart / Shy)
 - `config/shop_priority.yaml`: order of shop menus and their tabs; switch a menu off with
-  `enabled: false` or tabs with `skip_tabs` (checked at start-up)
+  `enabled: false` or tabs with `skip_tabs`; Mining's items in their buying order with `items`,
+  skipped ones with `skip_items` (checked at start-up)
 - `config/settings.yaml` `area_step`: how far the Start Area is raised once the shop is maxed
 - `templates/`: cropped buttons and titles the bot matches against
 - `reference/`: full screenshots each rule was made from
 - `rami/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
+- `app/`: the window (Tauri + Svelte; how it looks and why: `DESIGN_NOTES.md`)
 
-## Settings window
+## The window
 
-Everything above can also be edited in the window: **⚙ Settings** (top right of the tabs). Save
-(Ctrl+S) writes the files in `config/`; the bot uses them from the next Start. In the lists, drag a
-row by its ≡ (or Alt+↑/↓, Alt+Home for the top), Delete removes it, Ctrl+Z undoes any edit.
+Four tabs (Ctrl+1–4). Changes in Settings apply from the next Start.
 
-- **Relics**: pick order on SELECT RELIC, best first. Names are matched against the card title
-  (typos tolerated); if no listed relic is offered, the bot takes the middle card. While typing a
-  new name it suggests relic names seen in the game (Tab takes the first) and warns if the name is
-  already listed. Any name can be added.
-- **Shop**: the Tune-up shop is visited top to bottom (Daily never). A menu's switch turns it off.
-  Click a tab to skip it (✕) or buy there again (✓); drag a tab, or press ◀, to buy there earlier.
-  "Every item maxed" only counts what's switched on.
-- **Support**: units to rent after a boss, best first. The bot picks the unit's type on "Select
-  type", its attribute on "Select attribute", then joins it by name (card title) from the first 4
-  helpers; no match: Leave. Owner is optional (empty accepts any owner). With borrowing off it
-  always presses Leave.
-- **Floor step**: once every switched-on Tune-up item is maxed, the Start Area is raised by this
-  many floors (1–200, one arrow press each).
-- **Exit early**: on Select Route, end the run (Suspend, then End Dive) once this many allies have
-  died in it, counted from the most characters seen in the run (a support unit joining isn't a
-  revival). Off: never.
-- **Stop key**: stops the bot while the game or the R.A.M.I. window is active, like the Stop
-  button. Change… then press the key; Esc cancels.
-- **Logs**: how many session logs to keep in `logs/` (`log_keep`, default 50). The oldest are
-  deleted at the next Start; other files there are never touched.
-
-On the Dive tab, hovering the Ore number shows the all-time total: every session still kept in `logs/`.
+- **Dive**: the game's latest picture, the screen the bot is on, and the route of the current run:
+  one node per floor (✦ event, ⚔ battle, ! risky battle, ♛ boss, ? the floor being chosen,
+  ★ run cleared; the last 6 floors show). Ore earned this session. Start (Ctrl+Enter), Stop
+  (or the stop key), and Control (Automatic | Cursor).
+- **Log**: the session as it happens, in plain words, or any past session from the picker
+  (read-only). Filter by Actions, Screens or Warnings, search with Ctrl+F. Warnings raise a badge
+  on the tab while you're elsewhere. Copy, open or save the log file below.
+- **History**: Ore, runs and time over every session still kept in `logs/`, and a card per
+  session with the picture of its last results screen. The seal says how it ended: **CLEAR**
+  you stopped it, **STOPPED** the bot stopped by itself (out of floors, a screen it didn't know,
+  …; hover for the reason), **ERROR** it crashed or ended without a session end. Click a card to
+  read its log.
+- **Settings**: Save (Ctrl+S) writes the files in `config/`; a dot marks pages not saved yet.
+  Close with unsaved changes asks once more. Drag a row to reorder it; ✕ (or Delete) removes it,
+  with Undo.
+  - **Relics**: pick order on SELECT RELIC, best first. Names are matched against the card title
+    (typos tolerated); if no listed relic is offered, the bot takes the middle card. Typing a
+    name suggests relics seen in the game and warns if it's already listed. Any name can be added.
+  - **Shop**: the Tune-up shop is visited top to bottom (▲▼ to change it; Daily never). OFF skips
+    a menu. Click a tab (Mining: an item) to skip it (✕) or buy there again (✓); drag it
+    sideways, or press ◀, to buy there earlier. "Every item maxed" only counts what's switched on.
+  - **Support**: Borrow ON/OFF, and the units to rent after a boss, best first. Click a unit to
+    edit it. The bot picks the unit's type on "Select type", its attribute on "Select attribute",
+    then joins it by name (card title) from the first 4 helpers; no match: Leave. Owner is
+    optional (empty accepts any owner). With borrowing off it always presses Leave.
+  - **General**: *Raise the Start Area by*: once every switched-on Tune-up item is maxed, the
+    Start Area goes up this many floors (1–200). *Exit a run early*: on Select Route, end the run
+    (Suspend, then End Dive) once this many allies have died in it (a support unit joining isn't
+    a revival). *Stop key*: stops the bot while the game or R.A.M.I. is the active window;
+    Change… then press the key, Esc cancels. *Keep session logs*: the oldest are deleted at the
+    next Start (with their pictures); other files in `logs/` are never touched.
 
 Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.
 Automatic mode (`rami/touch_linux.py`) uses a virtual touchscreen there instead: KWin ties it
