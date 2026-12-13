@@ -63,6 +63,8 @@ OVERLAYS = [
     ("exit_dialog", "title_exit_dialog", (600, 320, 720, 110)),  # after Suspend: "Please choose how to exit."
     # After Done in the Tune-up shop with Ore left: "Quit with Tatsumiya Ore remaining?"
     ("quit_ore_dialog", "title_quit_with_ore", (600, 410, 720, 130)),
+    # A sale pop-up ("Flash Relay Sale"…) over the lobby, with a big white X at the top right
+    ("sale_popup", "btn_popup_x", (1700, 0, 220, 130)),
 ]
 
 # "Select type for Support" cards (after a boss battle that isn't the last)
@@ -104,6 +106,9 @@ RELIC_CLICK = [(460, 340), (963, 340), (1465, 340)]
 
 # Party check on the route screen: fewer characters than this left of Info -> Suspend
 CHARA_BAR_REGION = (430, 880, 760, 110)
+# Sale pop-up: the column of item buttons (Free / Purchase), where lit ones are looked for
+SALE_BTN_X0, SALE_BTN_X1, SALE_BTN_Y0, SALE_BTN_Y1 = 1170, 1410, 300, 850
+
 MIN_PARTY = 5                             # a full party; deaths are counted from the most seen
 
 # Route map: the ▼SELECT▼ marker sits above the column of nodes you can choose now
@@ -719,6 +724,31 @@ class Bot:
         self.click(pos, "event_result", "Next (event result)")
         return True
 
+    def on_sale_popup(self, img):
+        """Claim an item only if its button is lit up and says Free; otherwise close with X.
+        Locked buttons are greyed out; Purchase (paid) is never pressed."""
+        col = cv2.cvtColor(img[:, SALE_BTN_X0:SALE_BTN_X1], cv2.COLOR_BGR2HSV)[..., 2].mean(axis=1)
+        y = SALE_BTN_Y0
+        while y < SALE_BTN_Y1:
+            if col[y] < 180:
+                y += 1
+                continue
+            top = y
+            while y < SALE_BTN_Y1 and col[y] >= 180:
+                y += 1
+            if y - top >= 30:  # a lit button: its label sits just above the dark price bar
+                lt = max(top, y - 56)
+                label = v.ocr(img, (SALE_BTN_X0 + 20, lt, SALE_BTN_X1 - SALE_BTN_X0 - 40, y - lt))
+                if re.search(r"\bfree\b", label, re.I):
+                    self.click(((SALE_BTN_X0 + SALE_BTN_X1) // 2, (lt + y) // 2), "sale_popup",
+                               'the sale item marked "Free"')
+                    return True
+        pos = v.find(img, "btn_popup_x", (1700, 0, 220, 130), 0.8)
+        if not pos:
+            return False
+        self.click(pos, "sale_popup", "X (close the sale pop-up)")
+        return True
+
     def on_search_results(self, img):
         pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
         if not pos:
@@ -956,6 +986,7 @@ class Bot:
             "quit_ore_dialog": self.on_quit_ore_dialog,
             "event_choice": self.on_event_choice,
             "event_result": self.on_event_result,
+            "sale_popup": self.on_sale_popup,
         }
 
     # ------------------------------------------------------------ main loop
