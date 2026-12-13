@@ -170,10 +170,23 @@ class App:
         self.log.tag_config("gui", foreground=MUTED)
 
         self.root.after(100, self.pump)
+        self.stop_binds = []
+        self.bind_stop_key()
         if updater.available():
             updater.clean_leftovers()
         if updater.available() and self.setting("check_updates", True) is not False:
             threading.Thread(target=self.check_update, daemon=True).start()
+
+    def bind_stop_key(self):
+        """The stop key also works while this window is active (same as the Stop button)."""
+        from .keys import normalise
+        for seq in self.stop_binds:
+            self.root.unbind(seq)
+        key = normalise(self.setting("stop_key", "End")) or "End"
+        names = [key, key.upper()] if len(key) == 1 and key.isalpha() else [key]
+        self.stop_binds = [f"<KeyPress-{n}>" for n in names]
+        for seq in self.stop_binds:
+            self.root.bind(seq, lambda _: self.stop())
 
     # ------------------------------------------------------------------ updates
     def setting(self, key, default):

@@ -40,7 +40,7 @@ SWP_NOMOVE, SWP_NOZORDER, SWP_NOACTIVATE = 0x0002, 0x0004, 0x0010
 GWL_STYLE, GWL_EXSTYLE = -16, -20
 SPI_GETWORKAREA = 0x0030
 VK = {"End": 0x23, "Home": 0x24, "Pause": 0x13, "Escape": 0x1B, "Insert": 0x2D,
-      "Delete": 0x2E, "ScrollLock": 0x91, **{f"F{i}": 0x6F + i for i in range(1, 13)}}
+      "Delete": 0x2E, "ScrollLock": 0x91, "Scroll_Lock": 0x91, **{f"F{i}": 0x6F + i for i in range(1, 13)}}
 
 ULONG_PTR = ctypes.c_size_t
 

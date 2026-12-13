@@ -992,7 +992,8 @@ class Bot:
     # ------------------------------------------------------------ main loop
     def run(self):
         STOP_FILE.unlink(missing_ok=True)
-        key = self.s.get("stop_key", "End")
+        from .keys import normalise
+        key = normalise(self.s.get("stop_key", "End")) or "End"
         try:
             self.stop_key = StopKey(self.s.get("x_display", ":0"), key, window_title=self.s["window_title"])
             self.stop_key.start()

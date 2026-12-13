@@ -4,6 +4,8 @@
   Shop        config/shop_priority.yaml    menu/tab order, switch menus or tabs off
   Support     config/support.yaml          units to rent: name, owner, rarity, type, attribute
   Floor step  config/settings.yaml         area_step: how far the Start Area is raised
+  Exit early  config/settings.yaml         exit_early / exit_after_deaths
+  Stop key    config/settings.yaml         stop_key: the key that stops the bot
 
 Each file keeps its explanatory comments at the top. The bot reads these files when it
 starts, so changes apply from the next Start.
@@ -129,6 +131,16 @@ def read_exit():
     return s.get("exit_early", True) is not False, int(s.get("exit_after_deaths", 1))
 
 
+def read_stop_key():
+    from .keys import normalise
+    s = yaml.safe_load((CONFIG / "settings.yaml").read_text(encoding="utf-8"))
+    return normalise(s.get("stop_key", "End")) or "End"
+
+
+def write_stop_key(key):
+    write_setting("stop_key", key, "press while the game (or MLGG) is focused to stop the bot")
+
+
 def write_exit(on, deaths):
     write_setting("exit_early", "true" if on else "false",
                   "suspend the run (Suspend -> End Dive) once too many allies have died")
@@ -218,6 +230,8 @@ class SettingsWindow:
         self.units = read_units()
         self.borrow = read_borrow()
         self.step = tk.IntVar(value=read_step())
+        self.stop_key = read_stop_key()
+        self.capturing = False
         self.exit_on, deaths = read_exit()
         self.deaths = tk.IntVar(value=deaths)
 
@@ -226,7 +240,7 @@ class SettingsWindow:
         nav.pack(fill="x", padx=20, pady=(16, 10))
         tk.Label(nav, text="Settings", font=self.f_head, bg=g.BG, fg=g.TEXT).pack(side="left", padx=(0, 16))
         self.pages, self.nav = {}, {}
-        for name in ("Relics", "Shop", "Support", "Floor step", "Exit early"):
+        for name in ("Relics", "Shop", "Support", "Floor step", "Exit early", "Stop key"):
             c = Chip(nav, name, lambda n=name: self.show(n), self.f_btn)
             c.pack(side="left", padx=(0, 6))
             self.nav[name] = c
@@ -247,6 +261,7 @@ class SettingsWindow:
         self.pages["Support"] = self.build_support()
         self.pages["Floor step"] = self.build_step()
         self.pages["Exit early"] = self.build_exit()
+        self.pages["Stop key"] = self.build_stop_key()
         self.show("Relics")
 
     def show(self, name):
@@ -550,6 +565,58 @@ class SettingsWindow:
         self.exit_on = not self.exit_on
         self.exit_draw()
 
+    # ------------------------------------------------------------ stop key
+    def build_stop_key(self):
+        from .keys import ALLOWED_TEXT
+        page = tk.Frame(self.body, bg=g.SURFACE)
+        self.hint(page, "Press this key to stop the bot: while the game is the active window, or while "
+                        "this MLGG window is. It works like the Stop button (the bot finishes its "
+                        f"current step). Allowed: {ALLOWED_TEXT}.")
+        row = tk.Frame(page, bg=g.SURFACE)
+        row.pack(anchor="w")
+        tk.Label(row, text="Stop key", font=self.f_body, bg=g.SURFACE, fg=g.TEXT).pack(side="left")
+        self.key_lbl = tk.Label(row, font=self.f_head, bg=g.SURFACE_HI, fg=g.TEXT, width=12, pady=4,
+                                highlightthickness=1, highlightbackground=g.BORDER)
+        self.key_lbl.pack(side="left", padx=10)
+        self.key_btn = small_button(row, "Change…", self.key_capture, self.f_btn)
+        self.key_btn.pack(side="left")
+        self.key_draw()
+        return page
+
+    def key_draw(self):
+        from .keys import label
+        if self.capturing:
+            self.key_lbl.config(text="press a key…", fg=g.AMBER)
+            self.key_btn.config(text="Cancel")
+        else:
+            self.key_lbl.config(text=label(self.stop_key), fg=g.TEXT)
+            self.key_btn.config(text="Change…")
+
+    def key_capture(self):
+        self.capturing = not self.capturing
+        if self.capturing:
+            self.top.bind("<KeyPress>", self.key_pressed)
+            self.top.focus_force()
+        else:
+            self.top.unbind("<KeyPress>")
+        self.key_draw()
+
+    def key_pressed(self, event):
+        from .keys import ALLOWED_TEXT, label, normalise
+        if event.keysym in ("Shift_L", "Shift_R", "Control_L", "Control_R", "Alt_L", "Alt_R",
+                            "Super_L", "Super_R", "Caps_Lock", "Num_Lock"):
+            return "break"  # wait for the real key
+        key = normalise(event.keysym)
+        if not key:
+            self.note(f"{event.keysym} can't be the stop key. Use {ALLOWED_TEXT}.", g.RED)
+            return "break"
+        self.stop_key = key
+        self.capturing = False
+        self.top.unbind("<KeyPress>")
+        self.key_draw()
+        self.note(f"Stop key: {label(key)} (not saved yet).", g.MUTED)
+        return "break"
+
     # ------------------------------------------------------------ save
     def save(self):
         try:
@@ -577,6 +644,8 @@ class SettingsWindow:
         write_units(self.units, self.borrow)
         write_step(step)
         write_exit(self.exit_on, deaths)
+        write_stop_key(self.stop_key)
+        self.app.bind_stop_key()
         try:  # the bot checks these the same way when it starts
             from .bot import load_config
             load_config()
