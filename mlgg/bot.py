@@ -161,8 +161,9 @@ def inside(pt, rect):
 
 
 def input_mode(settings) -> str:
-    """How the bot presses: "cursor" (moves the mouse) or "automatic" (touch; mouse left free)."""
-    return "automatic" if str(settings.get("input_mode", "cursor")).strip().lower() == "automatic" else "cursor"
+    """How the bot presses: "automatic" (touch; the mouse is left free; the default, with the
+    mouse cursor as fallback when touch can't work) or "cursor" (moves the mouse)."""
+    return "cursor" if str(settings.get("input_mode", "automatic")).strip().lower() == "cursor" else "automatic"
 
 
 class Bot:

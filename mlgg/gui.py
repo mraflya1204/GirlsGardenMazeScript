@@ -142,7 +142,7 @@ class App:
         self.mode_lbl = tk.Label(bar, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)
         self.mode_lbl.pack(side="left")
         self.mode_lbl.bind("<Button-1>", lambda _: self.toggle_mode())
-        self.mode = "automatic" if str(self.setting("input_mode", "cursor")).lower() == "automatic" else "cursor"
+        self.mode = "cursor" if str(self.setting("input_mode", "automatic")).lower() == "cursor" else "automatic"
         self.draw_mode()
         for text, action in (("Screenshots ↗", self.open_unknown), ("Settings", self.open_settings)):
             link = tk.Label(bar, text=text, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)

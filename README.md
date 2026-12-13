@@ -24,11 +24,12 @@ Start it from any Maze Dive screen.
 
 **Control** (the switch beside Dry run, or `input_mode` in `config/settings.yaml`; applies at the next Start):
 
+- **Automatic** (the default): the bot presses the game by touch and leaves your mouse alone,
+  so you can use the PC meanwhile. The spots it presses must be visible: on Linux the bot pauses
+  while another window covers one; on Windows it briefly brings the game up without taking the
+  focus. The mouse is the fallback: if touch can't work on the PC, or stops working during a run,
+  the bot says so in the log and uses the cursor.
 - **Cursor**: the bot moves your real mouse pointer, so don't use the mouse while it runs.
-- **Automatic**: the bot presses the game by touch and leaves your mouse alone, so you can use
-  the PC meanwhile. The spots it presses must be visible: on Linux the bot pauses while
-  another window covers one; on Windows it briefly brings the game up without taking the
-  focus. If touch can't work on the PC, the bot says so in the log and uses the cursor.
 
 **In the background (Linux, gamescope):** run the game inside gamescope and the bot plays it
 without touching your desktop at all: the gamescope window can be covered or minimised while you

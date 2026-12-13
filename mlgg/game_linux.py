@@ -9,6 +9,7 @@ When the game runs inside gamescope (its own X server), the bot works in the bac
 pictures come from gamescope's video stream and presses go into gamescope's X server
 (gamescope_linux.py), so the desktop's mouse and windows are never touched.
 """
+import logging
 import os
 import random
 import subprocess
@@ -28,6 +29,7 @@ from . import humanize as hz
 # which is the size every screenshot in reference/ and templates/ was taken at.
 REF_W, REF_H = 1920, 1002
 ABS_MAX = 32767
+log = logging.getLogger("mlgg")
 
 
 class GameNotFound(RuntimeError):
@@ -57,7 +59,7 @@ class StopKey(threading.Thread):
 
 
 class Game:
-    def __init__(self, title: str, x_display: str = ":0", fit_window=True, input_mode: str = "cursor"):
+    def __init__(self, title: str, x_display: str = ":0", fit_window=True, input_mode: str = "automatic"):
         self.title = title
         self.input_mode = input_mode
         self.touch = None
@@ -227,7 +229,13 @@ class Game:
         if self.gamescope:
             return self._click_gamescope(round(sx), round(sy), verify)
         if self.touch:  # automatic mode: a touch, the mouse pointer isn't moved
-            return self.touch.press(sx, sy, verify)
+            try:
+                return self.touch.press(sx, sy, verify)
+            except Exception as err:  # touch stopped working: use the mouse from now on
+                log.info("automatic mode stopped working (%s) — using the mouse cursor from now on", err)
+                self.touch.close()
+                self.touch = None
+                self._open_tablet()
         # Unity only registers the press after the pointer has hovered the button.
         for dx in (-20, -10, 0):
             self._move_screen(sx + dx, sy)

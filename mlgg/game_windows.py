@@ -9,6 +9,7 @@ game's window should have that shape: find_window() resizes a game window of ano
 to it (setting fit_game_window: false turns that off).
 """
 import ctypes
+import logging
 import threading
 import time
 from ctypes import wintypes as wt
@@ -17,6 +18,7 @@ import cv2
 import numpy as np
 
 REF_W, REF_H = 1920, 1002
+log = logging.getLogger("mlgg")
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
@@ -162,7 +164,7 @@ def _mouse(flags, data=0):
 
 
 class Game:
-    def __init__(self, title: str, x_display=None, fit_window: bool = True, input_mode: str = "cursor"):
+    def __init__(self, title: str, x_display=None, fit_window: bool = True, input_mode: str = "automatic"):
         self.title = title
         self.fit_window = fit_window
         self.input_mode = input_mode
@@ -324,7 +326,12 @@ class Game:
                 self.find_window()
             gx, gy, gw, gh = self._geometry()
             sx, sy = self._to_screen(x, y)
-            return self.touch.press(self.win, sx, sy, (gx, gy, gw, gh), verify)
+            try:
+                return self.touch.press(self.win, sx, sy, (gx, gy, gw, gh), verify)
+            except Exception as err:  # touch stopped working: use the mouse from now on
+                log.info("automatic mode stopped working (%s) — using the mouse cursor from now on", err)
+                self.touch.close()
+                self.touch = None
         sx, sy = self._to_screen(x, y)
         for dx in (-20, -10, 0):  # Unity only registers a press after the pointer hovered it
             user32.SetCursorPos(sx + dx, sy)
