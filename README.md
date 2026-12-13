@@ -30,6 +30,14 @@ Start it from any Maze Dive screen.
   another window covers one; on Windows it briefly brings the game up without taking the
   focus. If touch can't work on the PC, the bot says so in the log and uses the cursor.
 
+**In the background (Linux, gamescope):** run the game inside gamescope and the bot plays it
+without touching your desktop at all: the gamescope window can be covered or minimised while you
+use the PC. In Heroic: the game's Settings → Gamescope → tick *Enables Upscaling*, set the game
+and upscale resolution to 1920 × 1002, and leave *Force Grab Cursor* off. The bot finds the game
+inside gamescope by itself (the log says `control: background …`); the Control switch doesn't
+matter then. It needs `gst-launch-1.0` with the PipeWire plugin (`gst-plugin-pipewire`). The stop
+key works while the gamescope window is focused.
+
 ## Windows
 
 The same bot runs on Windows: download `MLGG-windows.zip` (GitHub: Actions → **Windows build**,
@@ -111,3 +119,6 @@ to the game's monitor, and before each press a small KWin script checks the game
 window at that spot (and hands the focus back afterwards if the game took it). It needs KDE Plasma
 on Wayland. On Windows (`mlgg/touch_windows.py`) it is touch injection with an anchor finger on an
 invisible window of the bot's own, the "AnchoredTouch" technique from MaaFramework.
+Inside gamescope (`mlgg/gamescope_linux.py`) the game has its own Xwayland: presses go there with
+XTest, and pictures come from gamescope's PipeWire video stream (the game's X window reads black,
+since gamescope draws it with Vulkan).

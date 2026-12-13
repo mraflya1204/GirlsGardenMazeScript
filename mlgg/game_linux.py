@@ -2,7 +2,12 @@
 
 Capture uses Xlib on the game's XWayland window (works even under KDE Wayland).
 Input uses a virtual absolute-pointer device created through /dev/uinput, because
-KWin ignores X11 synthetic input (xdotool) on Wayland.
+KWin ignores X11 synthetic input (xdotool) on Wayland. Automatic mode uses a virtual
+touchscreen instead (touch_linux.py).
+
+When the game runs inside gamescope (its own X server), the bot works in the background:
+pictures come from gamescope's video stream and presses go into gamescope's X server
+(gamescope_linux.py), so the desktop's mouse and windows are never touched.
 """
 import os
 import subprocess
@@ -13,6 +18,9 @@ import cv2
 import numpy as np
 from evdev import AbsInfo, UInput, ecodes as e
 from Xlib import X, XK, display
+from Xlib.ext import xtest
+
+from . import gamescope_linux as gs
 
 # All coordinates in this project are in "reference space": the game window at 1920x1002,
 # which is the size every screenshot in reference/ and templates/ was taken at.
@@ -51,22 +59,67 @@ class Game:
         self.title = title
         self.input_mode = input_mode
         self.touch = None
-        self.env = {**os.environ, "DISPLAY": x_display}
-        self.dpy = display.Display(x_display)
-        self.root = self.dpy.screen().root
-        rg = self.root.get_geometry()
-        self.desk_w, self.desk_h = rg.width, rg.height
+        self.stream = None          # gamescope's video, when the game runs inside gamescope
+        self.gamescope = False
+        self._use_display(x_display)
         self.win = None
         self.ui = None
 
+    def _use_display(self, name):
+        self.display_name = name
+        self.env = {**os.environ, "DISPLAY": name}
+        self.dpy = display.Display(name)
+        self.root = self.dpy.screen().root
+        rg = self.root.get_geometry()
+        self.desk_w, self.desk_h = rg.width, rg.height
+
     # ---------- window ----------
+    def _search(self, name):
+        return subprocess.run(["xdotool", "search", "--name", self.title], capture_output=True, text=True,
+                              env={**os.environ, "DISPLAY": name}, timeout=10).stdout.split()
+
     def find_window(self):
-        out = subprocess.run(["xdotool", "search", "--name", self.title],
-                             capture_output=True, text=True, env=self.env).stdout.split()
+        """Find the game: on our X display, else on a gamescope's (then the bot works in the
+        background through gamescope)."""
+        out = self._search(self.display_name)
+        if not out:
+            for name in gs.x_displays():
+                if name != self.display_name and gs.is_gamescope_display(name):
+                    out = self._search(name)
+                    if out:
+                        self._use_display(name)
+                        break
         if not out:
             raise GameNotFound(f'No window titled "{self.title}" — is the game running?')
+        was = self.gamescope
+        self.gamescope = gs.is_gamescope_display(self.display_name)
+        if self.stream and (not self.gamescope or not was):
+            self.stream.stop()
+            self.stream = None
         self.win = self.dpy.create_resource_object("window", int(out[0]))
         return self.win
+
+    def _game_pid(self):
+        try:
+            prop = self.win.get_full_property(self.dpy.intern_atom("_NET_WM_PID"), X.AnyPropertyType)
+            return int(prop.value[0]) if prop else None
+        except Exception:
+            return None
+
+    def _capture_gamescope(self):
+        if self.stream is None:
+            stream = gs.FrameStream(gs.find_stream(self._game_pid()))
+            stream.start()
+            self.stream = stream
+        try:
+            img = self.stream.latest(newer_than=getattr(self, "pressed_at", 0.0))
+        except gs.GamescopeError:
+            self.stream.stop()
+            self.stream = None
+            self.win = None
+            raise
+        self.source_width = REF_W
+        return img
 
     def _geometry(self):
         g = self.win.get_geometry()
@@ -77,6 +130,8 @@ class Game:
         """Return the game window as a BGR image resized to reference space."""
         if self.win is None:
             self.find_window()
+        if self.gamescope:
+            return self._capture_gamescope()
         try:
             _, _, w, h = self._geometry()
             raw = self.win.get_image(0, 0, w, h, X.ZPixmap, 0xFFFFFFFF)
@@ -92,6 +147,9 @@ class Game:
     # ---------- input ----------
     def open_input(self) -> str:
         """Get ready to press. Returns how the bot will press, for the log."""
+        if self.gamescope:
+            return (f"background — the game is inside gamescope ({self.display_name}): the bot doesn't "
+                    "touch your mouse or windows, and the gamescope window may be covered or minimised")
         if self.input_mode == "automatic":
             try:
                 from .touch_linux import TouchScreen
@@ -122,6 +180,9 @@ class Game:
         time.sleep(2.0)  # give KWin time to register the new device
 
     def close(self):
+        if self.stream:
+            self.stream.stop()
+            self.stream = None
         if self.touch:
             self.touch.close()
             self.touch = None
@@ -161,6 +222,8 @@ class Game:
         wx, wy, w, h = self._geometry()
         sx = wx + x * w / REF_W
         sy = wy + y * h / REF_H
+        if self.gamescope:
+            return self._click_gamescope(round(sx), round(sy), verify)
         if self.touch:  # automatic mode: a touch, the mouse pointer isn't moved
             return self.touch.press(sx, sy, verify)
         # Unity only registers the press after the pointer has hovered the button.
@@ -175,4 +238,22 @@ class Game:
         self.ui.write(e.EV_KEY, e.BTN_LEFT, 1); self.ui.syn()
         time.sleep(0.12)
         self.ui.write(e.EV_KEY, e.BTN_LEFT, 0); self.ui.syn()
+        return True
+
+    def _click_gamescope(self, sx, sy, verify):
+        """Click inside gamescope's own X server with XTest (nothing else lives there, so
+        nothing can cover the game)."""
+        for dx in (-20, -10, 0):  # Unity only registers the press after the pointer hovered it
+            xtest.fake_input(self.dpy, X.MotionNotify, x=max(sx + dx, 0), y=sy)
+            self.dpy.sync()
+            time.sleep(0.08)
+        time.sleep(0.3)
+        if verify and not verify():
+            return None
+        xtest.fake_input(self.dpy, X.ButtonPress, 1)
+        self.dpy.sync()
+        time.sleep(0.12)
+        xtest.fake_input(self.dpy, X.ButtonRelease, 1)
+        self.dpy.sync()
+        self.pressed_at = time.time()
         return True

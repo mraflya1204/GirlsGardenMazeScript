@@ -1013,12 +1013,13 @@ class Bot:
         STOP_FILE.unlink(missing_ok=True)
         from .keys import normalise
         key = normalise(self.s.get("stop_key", "End")) or "End"
-        try:
-            self.stop_key = StopKey(self.s.get("x_display", ":0"), key, window_title=self.s["window_title"])
+        self.game.find_window()
+        try:  # on the game's own X display (gamescope's, when the game runs inside it)
+            self.stop_key = StopKey(getattr(self.game, "display_name", None) or self.s.get("x_display", ":0"),
+                                    key, window_title=self.s["window_title"])
             self.stop_key.start()
         except Exception as err:  # someone else holds the key: stop.sh / Ctrl+C still work
             log.info("couldn't reserve the %s key (%s) — use %s or Ctrl+C", key, err, STOP_SCRIPT)
-        self.game.find_window()
         if not self.dry:
             log.info("control: %s", self.game.open_input())
         handlers = self.handlers()
