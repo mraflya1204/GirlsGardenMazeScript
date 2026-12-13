@@ -1,7 +1,7 @@
-# Builds the Windows version (MLGG-windows.zip) on GitHub's Windows machines.
+# Builds the Windows version (RAMI-<version>.zip) on GitHub's Windows machines.
 # Run it from the Actions tab ("Run workflow"), or push a tag like v1.0 to also attach
 # the zip to a GitHub release. Release builds carry the tag as their version, and
-# MLGG.exe offers to update itself to the newest release (mlgg/updater.py).
+# RAMI.exe offers to update itself to the newest release (rami/updater.py).
 name: Windows build
 
 on:
@@ -11,6 +11,13 @@ on:
 
 permissions:
   contents: write
+
+env:
+  # Installs from before the rename (MLGG.exe, v1.0.9 and older) only update from an asset
+  # called MLGG-windows.zip with MLGG.exe inside. While this is "true", releases also carry
+  # that bridge zip: this same build plus MLGG.exe / mlgg-bot.exe copies (rami/updater.py,
+  # finish_legacy). Set it to "false" once every old install has moved to R.A.M.I.
+  MLGG_BRIDGE: "true"
 
 jobs:
   build:
@@ -22,28 +29,41 @@ jobs:
           python-version: "3.12"
       - name: Install Tesseract OCR (bundled into the zip)
         run: choco install tesseract --no-progress -y
-      - name: Stamp the version (release tags only; other builds are "dev")
-        if: startsWith(github.ref, 'refs/tags/')
-        shell: pwsh
-        run: Set-Content -Encoding utf8 mlgg\_version.py "VERSION = `"${{ github.ref_name }}`""
-      - name: Build
-        shell: cmd
-        run: windows\build.bat
-      - name: Checksum (the auto-updater checks downloads against it)
+      - name: Version (the tag for releases; other builds are "dev")
         shell: pwsh
         run: |
-          $h = (Get-FileHash dist\MLGG-windows.zip -Algorithm SHA256).Hash.ToLower()
-          Set-Content -NoNewline -Encoding ascii dist\MLGG-windows.zip.sha256 "$h  MLGG-windows.zip"
+          $v = if ("${{ github.ref }}".StartsWith("refs/tags/")) { "${{ github.ref_name }}" } else { "dev" }
+          "VER=$v" | Out-File -Append -Encoding utf8 $env:GITHUB_ENV
+          if ($v -ne "dev") { Set-Content -Encoding utf8 rami\_version.py "VERSION = `"$v`"" }
+      - name: Build
+        shell: cmd
+        run: windows\build.bat %VER%
+      - name: Bridge zip for MLGG installs (see MLGG_BRIDGE)
+        if: env.MLGG_BRIDGE == 'true'
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist\bridge | Out-Null
+          Copy-Item -Recurse dist\RAMI dist\bridge\MLGG
+          Copy-Item dist\RAMI\RAMI.exe dist\bridge\MLGG\MLGG.exe
+          Copy-Item dist\RAMI\rami-bot.exe dist\bridge\MLGG\mlgg-bot.exe
+          Compress-Archive -Force -Path dist\bridge\MLGG -DestinationPath dist\MLGG-windows.zip
+      - name: Checksums (the auto-updater checks downloads against them)
+        shell: pwsh
+        run: |
+          foreach ($z in Get-ChildItem dist\*.zip) {
+            $h = (Get-FileHash $z.FullName -Algorithm SHA256).Hash.ToLower()
+            Set-Content -NoNewline -Encoding ascii "$($z.FullName).sha256" "$h  $($z.Name)"
+          }
       - uses: actions/upload-artifact@v4
         with:
-          name: MLGG-windows
+          name: RAMI-windows
           path: |
-            dist/MLGG-windows.zip
-            dist/MLGG-windows.zip.sha256
+            dist/*.zip
+            dist/*.zip.sha256
       - name: Attach to the release
         if: startsWith(github.ref, 'refs/tags/')
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            dist/MLGG-windows.zip
-            dist/MLGG-windows.zip.sha256
+            dist/*.zip
+            dist/*.zip.sha256

@@ -5,4 +5,4 @@ unknown/
 STOP
 build/
 dist/
-mlgg/_version.py
+rami/_version.py

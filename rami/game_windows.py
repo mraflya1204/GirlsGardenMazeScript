@@ -18,7 +18,7 @@ import cv2
 import numpy as np
 
 REF_W, REF_H = 1920, 1002
-log = logging.getLogger("mlgg")
+log = logging.getLogger("rami")
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 gdi32 = ctypes.WinDLL("gdi32", use_last_error=True)
@@ -156,7 +156,7 @@ def _send(*inputs):
     arr = (INPUT * len(inputs))(*inputs)
     if user32.SendInput(len(inputs), arr, ctypes.sizeof(INPUT)) != len(inputs):
         raise OSError(f"SendInput failed (error {ctypes.get_last_error()}) — "
-                      "is the game running as administrator? Then run MLGG as administrator too.")
+                      "is the game running as administrator? Then run R.A.M.I. as administrator too.")
 
 
 def _mouse(flags, data=0):

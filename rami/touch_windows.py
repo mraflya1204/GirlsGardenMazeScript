@@ -158,7 +158,7 @@ class TouchPad:
         self._lock = threading.Lock()
         self._ready = threading.Event()
         self._proc = WNDPROC(self._wndproc)   # keep a reference: Windows calls it
-        threading.Thread(target=self._loop, name="mlgg-touch-anchor", daemon=True).start()
+        threading.Thread(target=self._loop, name="rami-touch-anchor", daemon=True).start()
         if not self._ready.wait(5) or not self.hwnd:
             raise TouchError("the touch anchor window didn't come up")
         if not user32.InitializeTouchInjection(2, 3):   # 2 contacts, no visual feedback
@@ -183,11 +183,11 @@ class TouchPad:
             wc = WNDCLASSW()
             wc.lpfnWndProc = self._proc
             wc.hInstance = inst
-            wc.lpszClassName = "MLGGTouchAnchor"
+            wc.lpszClassName = "RAMITouchAnchor"
             wc.hbrBackground = gdi32.GetStockObject(4)  # BLACK_BRUSH
             user32.RegisterClassW(ctypes.byref(wc))
             # TOPMOST | TOOLWINDOW | LAYERED | NOACTIVATE, a hidden WS_POPUP
-            self.hwnd = user32.CreateWindowExW(0x8 | 0x80 | 0x80000 | 0x08000000, "MLGGTouchAnchor", "",
+            self.hwnd = user32.CreateWindowExW(0x8 | 0x80 | 0x80000 | 0x08000000, "RAMITouchAnchor", "",
                                                0x80000000, 0, 0, ANCHOR, ANCHOR, None, None, inst, None)
             if self.hwnd:
                 user32.SetLayeredWindowAttributes(self.hwnd, 0, 1, 2)  # alpha 1/255: invisible

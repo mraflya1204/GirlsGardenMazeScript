@@ -16,7 +16,7 @@ sys.path.insert(0, str(ROOT))
 
 import cv2  # noqa: E402
 
-from mlgg import bot as b  # noqa: E402
+from rami import bot as b  # noqa: E402
 
 
 class _NoGame:

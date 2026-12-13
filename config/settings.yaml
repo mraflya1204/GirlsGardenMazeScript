@@ -2,7 +2,7 @@
 window_title: "MUV-LUV GIRLS GARDEN X"
 x_display: ":0"          # Linux only
 fit_game_window: true     # Windows only: resize the game window to the 1920x1002 shape
-check_updates: true       # Windows exe: offer new versions from GitHub releases when MLGG opens
+check_updates: true       # Windows exe: offer new versions from GitHub releases when R.A.M.I. opens
 
 poll_interval: 1.0        # seconds between screen checks
 after_click_wait: 1.0     # seconds to wait after a click before looking again
@@ -15,7 +15,7 @@ loading_timeout: 120      # stop if an unrecognised screen keeps moving (loading
 covered_timeout: 120      # stop if another window covers the game this long (bot pauses meanwhile)
 window_lost_timeout: 60   # stop if the game window can't be captured this long
 input_mode: automatic     # cursor: the bot moves your mouse | automatic: touch, your mouse stays free
-stop_key: End             # press while the game (or MLGG) is focused to stop the bot
+stop_key: End             # press while the game (or R.A.M.I.) is focused to stop the bot
 
 exit_early: true          # suspend the run (Suspend -> End Dive) once too many allies have died
 exit_after_deaths: 1      # ...this many (1 = at the first death, as before)

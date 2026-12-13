@@ -1,10 +1,11 @@
-"""Run the bot:  .venv/bin/python -m mlgg  [--dry-run]"""
+"""Run the bot:  .venv/bin/python -m rami  [--dry-run]"""
 import argparse
 import logging
 import sys
 
-from .paths import LOG_DIR, ensure_config, setup_tesseract
+from .paths import LOG_DIR, ensure_config, migrate_config, setup_tesseract
 
+MIGRATED = migrate_config()  # before ensure_config: old MLGG settings win over the defaults
 ensure_config()
 setup_tesseract()
 
@@ -27,6 +28,8 @@ def main():
         datefmt="%H:%M:%S",
         handlers=[logging.StreamHandler(), logging.FileHandler(LOG_DIR / "bot.log", encoding="utf-8")],
     )
+    if MIGRATED:
+        logging.getLogger("rami").info("%s", MIGRATED)
     settings, relics, supports, helpers = load_config()
     Bot(settings, relics, supports, helpers, dry_run=args.dry_run).run()
 

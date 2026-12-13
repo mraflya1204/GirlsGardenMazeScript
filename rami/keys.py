@@ -2,7 +2,7 @@
 
 Names are Tk / X keysym names (End, Home, Pause, Insert, Delete, Scroll_Lock, Escape, F1-F12,
 a letter or a digit), so the same setting works for the Linux key grab, the Windows key
-watcher and the MLGG window's own shortcut.
+watcher and the R.A.M.I. window's own shortcut.
 """
 import re
 

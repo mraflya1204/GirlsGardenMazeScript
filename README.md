@@ -1,14 +1,18 @@
-# MLGG Maze Dive bot
+# R.A.M.I. — Routine Automation & Maze Intelligence
 
-Plays Maze Dive in Muv-Luv Girls Garden X on its own, run after run, until you press the stop key.
+A Maze Dive bot for Muv-Luv Girls Garden X: plays Maze Dive on its own, run after run, until you
+press the stop key.
 
 ## Run
 
 **With a window** (Start / Stop buttons, live log, current screen, runs and Ore earned):
 
 ```sh
-./gui.sh                            # or: .venv/bin/python -m mlgg.gui
+./gui.sh                            # or: .venv/bin/python -m rami.gui
 ```
+
+`./install-desktop.sh` adds R.A.M.I. to the app menu, with its name and icon in the taskbar
+(run it again after moving the folder).
 
 Keep the window beside the game, not on top of it: if it covers the game, the bot pauses
 rather than click it. The full log is also in `logs/bot.log`.
@@ -16,8 +20,8 @@ rather than click it. The full log is also in `logs/bot.log`.
 **From a terminal:**
 
 ```sh
-.venv/bin/python -m mlgg            # play
-.venv/bin/python -m mlgg --dry-run  # only watch and log what it would click
+.venv/bin/python -m rami            # play
+.venv/bin/python -m rami --dry-run  # only watch and log what it would click
 ```
 
 Start it from any Maze Dive screen.
@@ -41,23 +45,31 @@ key works while the gamescope window is focused.
 
 ## Windows
 
-The same bot runs on Windows: download `MLGG-windows.zip` (GitHub: Actions → **Windows build**,
-or a release), unzip it anywhere and open `MLGG.exe`. Its `README.txt` has the details:
+The same bot runs on Windows: download `RAMI-<version>.zip` (GitHub: Actions → **Windows build**,
+or a release), unzip it anywhere and open `RAMI.exe`. Its `README.txt` has the details:
 the game in windowed mode (the bot resizes it to the 1920x1002 shape it was made for; turn
 off with `fit_game_window: false`), Tesseract OCR, and `stop.bat`. Config, logs and
-`unknown/` live next to `MLGG.exe`.
+`unknown/` live next to `RAMI.exe`.
 
 **Releases and updates:** push a version tag (`git tag v1.1 && git push origin v1.1`) and the
 workflow publishes a release with the zip and its SHA-256 checksum. Builds from a tag know their
-version; `MLGG.exe` checks the latest release when it opens and offers **Update to vX** — it
+version; `RAMI.exe` checks the latest release when it opens and offers **Update to vX** — it
 downloads the zip, checks it against the checksum, deletes it once unpacked, closes, swaps the
-program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`mlgg/updater.py`). If MLGG
+program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`rami/updater.py`). If R.A.M.I.
 or the bot is still running, the swap gives up after a minute and changes nothing.
 `check_updates: false` turns the check off.
 
+**Moving from MLGG** (the name before R.A.M.I.): an MLGG install updates itself as before. While
+the workflow's `MLGG_BRIDGE` is `"true"`, each release also carries `MLGG-windows.zip`, the same
+build plus copies named `MLGG.exe` / `mlgg-bot.exe` that the old updater accepts. After that
+update, `MLGG.exe` hands over to `RAMI.exe`, which deletes the two old names, so shortcuts to
+`MLGG.exe` must be pointed at `RAMI.exe`. `config/`, `logs/` and `unknown/` stay where they are.
+A fresh `RAMI` folder unzipped next to an old `MLGG` folder copies its settings over on first
+start (nothing is deleted).
+
 To build it yourself on Windows: install Python 3.12 and Tesseract OCR, then run
-`windows\build.bat` (result: `dist\MLGG-windows.zip`). Only `mlgg/game_windows.py`
-(capture, mouse, stop key) differs from Linux (`mlgg/game_linux.py`); everything else is shared.
+`windows\build.bat` (result: `dist\RAMI-dev.zip`). Only `rami/game_windows.py`
+(capture, mouse, stop key) differs from Linux (`rami/game_linux.py`); everything else is shared.
 
 ## Stop
 
@@ -109,17 +121,17 @@ screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 - `config/settings.yaml` `area_step`: how far the Start Area is raised once the shop is maxed
 - `templates/`: cropped buttons and titles the bot matches against
 - `reference/`: full screenshots each rule was made from
-- `mlgg/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
+- `rami/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
 
 The relic, shop, support and floor-step settings can also be edited in the window:
 **Settings** (bottom right). Changes apply from the next Start.
 
 Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.
-Automatic mode (`mlgg/touch_linux.py`) uses a virtual touchscreen there instead: KWin ties it
+Automatic mode (`rami/touch_linux.py`) uses a virtual touchscreen there instead: KWin ties it
 to the game's monitor, and before each press a small KWin script checks the game is the topmost
 window at that spot (and hands the focus back afterwards if the game took it). It needs KDE Plasma
-on Wayland. On Windows (`mlgg/touch_windows.py`) it is touch injection with an anchor finger on an
+on Wayland. On Windows (`rami/touch_windows.py`) it is touch injection with an anchor finger on an
 invisible window of the bot's own, the "AnchoredTouch" technique from MaaFramework.
-Inside gamescope (`mlgg/gamescope_linux.py`) the game has its own Xwayland: presses go there with
+Inside gamescope (`rami/gamescope_linux.py`) the game has its own Xwayland: presses go there with
 XTest, and pictures come from gamescope's PipeWire video stream (the game's X window reads black,
 since gamescope draws it with Vulkan).

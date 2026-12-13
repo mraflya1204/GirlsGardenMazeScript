@@ -29,7 +29,7 @@ from . import humanize as hz
 # which is the size every screenshot in reference/ and templates/ was taken at.
 REF_W, REF_H = 1920, 1002
 ABS_MAX = 32767
-log = logging.getLogger("mlgg")
+log = logging.getLogger("rami")
 
 
 class GameNotFound(RuntimeError):
@@ -180,7 +180,7 @@ class Game:
             e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, ABS_MAX, 0, 0, 0)),
                        (e.ABS_Y, AbsInfo(0, 0, ABS_MAX, 0, 0, 0))],
         }
-        self.ui = UInput(cap, name="mlgg-virtual-tablet", vendor=0x1234, product=0x5678)
+        self.ui = UInput(cap, name="rami-virtual-tablet", vendor=0x1234, product=0x5678)
         time.sleep(2.0)  # give KWin time to register the new device
 
     def close(self):

@@ -138,7 +138,7 @@ def read_stop_key():
 
 
 def write_stop_key(key):
-    write_setting("stop_key", key, "press while the game (or MLGG) is focused to stop the bot")
+    write_setting("stop_key", key, "press while the game (or R.A.M.I.) is focused to stop the bot")
 
 
 def write_exit(on, deaths):
@@ -218,7 +218,7 @@ class SettingsWindow:
     def __init__(self, app):
         self.app = app
         self.top = tk.Toplevel(app.root, bg=g.BG)
-        self.top.title("MLGG · Settings")
+        self.top.title("R.A.M.I. · Settings")
         self.top.geometry("700x620")
         self.top.minsize(600, 560)
         sans = g.pick_font(self.top, "Noto Sans", "Cantarell", "DejaVu Sans", "Segoe UI")
@@ -570,7 +570,7 @@ class SettingsWindow:
         from .keys import ALLOWED_TEXT
         page = tk.Frame(self.body, bg=g.SURFACE)
         self.hint(page, "Press this key to stop the bot: while the game is the active window, or while "
-                        "this MLGG window is. It works like the Stop button (the bot finishes its "
+                        "this R.A.M.I. window is. It works like the Stop button (the bot finishes its "
                         f"current step). Allowed: {ALLOWED_TEXT}.")
         row = tk.Frame(page, bg=g.SURFACE)
         row.pack(anchor="w")

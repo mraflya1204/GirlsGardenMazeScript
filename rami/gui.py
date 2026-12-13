@@ -1,6 +1,7 @@
-"""A small window to run the bot and watch its log:  .venv/bin/python -m mlgg.gui
+"""R.A.M.I. (Routine Automation & Maze Intelligence): the window to run the Maze Dive bot for
+Muv-Luv Girls Garden X and watch its log:  .venv/bin/python -m rami.gui
 
-The bot runs as its own process (python -m mlgg), exactly as from a terminal; this window
+The bot runs as its own process (python -m rami), exactly as from a terminal; this window
 only shows its output. Stop asks it to finish cleanly (same as stop.sh) and only kills it
 if it hasn't stopped after STOP_GRACE seconds.
 """
@@ -87,7 +88,7 @@ class App:
         f_value = (sans, 16, "bold")
         f_btn = (sans, 10, "bold")
 
-        root.title("MLGG · Maze Dive")
+        root.title("R.A.M.I. · Maze Dive")
         root.geometry("780x520")
         root.minsize(560, 360)
         root.configure(bg=BG)
@@ -103,8 +104,8 @@ class App:
             tk.Label(header, image=self.logo, bg=BG).pack(side="left", padx=(0, 8))
         except tk.TclError:
             pass
-        tk.Label(header, text="Maze Dive", font=f_title, bg=BG, fg=TEXT).pack(side="left")
-        tk.Label(header, text="  Muv-Luv Girls Garden X", font=f_body, bg=BG, fg=MUTED).pack(
+        tk.Label(header, text="R.A.M.I.", font=f_title, bg=BG, fg=TEXT).pack(side="left")
+        tk.Label(header, text="  Routine Automation & Maze Intelligence", font=f_body, bg=BG, fg=MUTED).pack(
             side="left", pady=(4, 0))
         tk.Label(header, text="  " + VERSION, font=f_small, bg=BG, fg=FAINT).pack(side="left", pady=(6, 0))
         self.pill = tk.Label(header, text="●  Stopped", font=f_btn, bg=SURFACE_HI, fg=MUTED,
@@ -234,9 +235,9 @@ class App:
             return
         size = self.release.get("size", 0) / 1048576
         if not messagebox.askyesno(
-                "Update MLGG",
+                "Update R.A.M.I.",
                 f"Download and install {self.release['tag']} ({size:.0f} MB)?\n\n"
-                "MLGG closes, updates and opens again. Your config, logs and screenshots are kept.",
+                "R.A.M.I. closes, updates and opens again. Your config, logs and screenshots are kept.",
                 parent=self.root):
             return
         self.updating = True
@@ -266,7 +267,7 @@ class App:
             return
 
         def install():
-            self.add("--- installing the update: MLGG will reopen ---", "run")
+            self.add("--- installing the update: R.A.M.I. will reopen ---", "run")
             self.root.update()
             updater.launch()
             self.root.destroy()
@@ -315,9 +316,9 @@ class App:
             return
         STOP_FILE.unlink(missing_ok=True)
         if FROZEN:  # the Windows exe: its bot companion sits next to it
-            cmd = [str(ROOT / "mlgg-bot.exe")]
+            cmd = [str(ROOT / "rami-bot.exe")]
         else:
-            cmd = [sys.executable, "-u", "-m", "mlgg"]
+            cmd = [sys.executable, "-u", "-m", "rami"]
         cmd += ["--dry-run"] if self.dry.get() else []
         extra = {"creationflags": 0x08000000} if sys.platform == "win32" else {}  # no console window
         env = {**os.environ, "PYTHONUNBUFFERED": "1", "PYTHONIOENCODING": "utf-8"}
@@ -442,7 +443,10 @@ class App:
 
 
 def main():
-    from .paths import ensure_config
+    from .paths import ensure_config, migrate_config
+    if updater.finish_legacy():
+        return  # started as the old MLGG.exe after the bridge update: RAMI.exe takes over
+    migrated = migrate_config()
     ensure_config()
     if sys.platform == "win32":
         try:  # sharp text on high-DPI screens
@@ -450,8 +454,10 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
         except Exception:
             pass
-    root = tk.Tk(className="MLGG")
-    App(root)
+    root = tk.Tk(className="RAMI")
+    app = App(root)
+    if migrated:
+        app.add(f"--- {migrated} ---", "gui")
     root.mainloop()
 
 

@@ -18,7 +18,7 @@ from .game import REF_H, Game, GameNotFound, StopKey
 from .paths import APP_DIR as ROOT, CONFIG_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
 
 STOP_SCRIPT = "stop.bat" if sys.platform == "win32" else "stop.sh"
-log = logging.getLogger("mlgg")
+log = logging.getLogger("rami")
 
 
 class ScreenChanged(Exception):

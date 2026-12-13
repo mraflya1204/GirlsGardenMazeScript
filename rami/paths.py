@@ -2,7 +2,7 @@
 
 From source both are the project folder. In the exe (PyInstaller, one-folder build):
   RES_DIR  read-only files shipped inside the exe folder: templates/, assets/, the default config/
-  APP_DIR  the folder MLGG.exe is in: config/ (editable), logs/, unknown/, STOP, tesseract/
+  APP_DIR  the folder RAMI.exe is in: config/ (editable), logs/, unknown/, STOP, tesseract/
 """
 import shutil
 import sys
@@ -21,6 +21,26 @@ CONFIG_DIR = APP_DIR / "config"
 LOG_DIR = APP_DIR / "logs"
 UNKNOWN_DIR = APP_DIR / "unknown"
 STOP_FILE = APP_DIR / "STOP"
+
+
+def migrate_config():
+    """Moving from MLGG to R.A.M.I. without losing settings. An update in place keeps config/
+    where it is, so this only matters for a fresh RAMI folder: if it has no settings yet and
+    an old MLGG folder sits beside it, copy that folder's config files over (never deleting
+    or overwriting anything). Returns a one-line note for the log, or None."""
+    if (CONFIG_DIR / "settings.yaml").exists():
+        return None
+    for old in (APP_DIR.parent / "MLGG" / "config", APP_DIR.parent / "mlgg" / "config"):
+        if old.is_dir() and old.resolve() != CONFIG_DIR.resolve() and (old / "settings.yaml").exists():
+            CONFIG_DIR.mkdir(exist_ok=True)
+            copied = []
+            for f in sorted(old.glob("*.yaml")):
+                if not (CONFIG_DIR / f.name).exists():
+                    shutil.copy2(f, CONFIG_DIR / f.name)
+                    copied.append(f.name)
+            if copied:
+                return f"settings copied from the old MLGG folder ({old}): {', '.join(copied)}"
+    return None
 
 
 def ensure_config():

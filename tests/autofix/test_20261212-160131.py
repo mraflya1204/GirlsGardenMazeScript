@@ -1,5 +1,5 @@
 import sys; sys.path[:0] = [".", "tests"]
-import cv2, numpy as np, regression as r, mlgg.bot as b
+import cv2, numpy as np, regression as r, rami.bot as b
 
 # The shop is recognised while it is still fading in; a menu click during the fade is
 # ignored by the game, so Type Gear never opens and the Physical tab can't be found.

@@ -26,7 +26,7 @@ from evdev import AbsInfo, UInput, ecodes as e
 from . import humanize as hz
 
 ABS_MAX = 32767
-DEVICE_NAME = "mlgg-virtual-touchscreen"
+DEVICE_NAME = "rami-virtual-touchscreen"
 
 
 class TouchError(RuntimeError):
@@ -42,9 +42,9 @@ def _busctl(*args, check=True):
 
 def kwin_script(body: str, timeout: float = 2.0) -> dict:
     """Run a KWin script whose last statement is `out = {...}`; return that object."""
-    tag = "MLGG" + uuid.uuid4().hex[:12]
+    tag = "RAMI" + uuid.uuid4().hex[:12]
     src = f"var out = null;\n{body}\nprint('{tag} ' + JSON.stringify(out));\n"
-    fd, path = tempfile.mkstemp(prefix="mlgg-kwin-", suffix=".js")
+    fd, path = tempfile.mkstemp(prefix="rami-kwin-", suffix=".js")
     since = time.time() - 1
     try:
         with os.fdopen(fd, "w") as f:
@@ -155,7 +155,7 @@ out = {{cursor: [cur.x, cur.y]}};""")
         self.pointer = UInput({e.EV_KEY: [e.BTN_LEFT],
                                e.EV_ABS: [(e.ABS_X, AbsInfo(0, 0, ABS_MAX, 0, 0, 0)),
                                           (e.ABS_Y, AbsInfo(0, 0, ABS_MAX, 0, 0, 0))]},
-                              name="mlgg-pointer-return")
+                              name="rami-pointer-return")
         self.desk = self.desktop_size()
         self.output = self.find_output()
         self._tie_to_output(self.output["name"])
