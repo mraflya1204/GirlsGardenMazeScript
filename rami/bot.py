@@ -1,6 +1,7 @@
 """The Maze Dive loop: recognise the current screen and do what the rules say."""
 import difflib
 import logging
+import os
 import re
 import sys
 import time
@@ -15,7 +16,7 @@ from . import humanize as hz
 from . import vision as v
 from .game import REF_H, Game, GameNotFound, StopKey
 
-from .paths import APP_DIR as ROOT, CONFIG_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
+from .paths import APP_DIR as ROOT, CONFIG_DIR, PREVIEW_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
 
 STOP_SCRIPT = "stop.bat" if sys.platform == "win32" else "stop.sh"
 log = logging.getLogger("rami")
@@ -138,6 +139,9 @@ MULTIPLIER_VALUE = (1665, 157, 100, 40)   # "x1" / "x10" / "MAX"
 MULTIPLIER_REGION = (1650, 145, 150, 60)  # where the MAX label picture is looked for
 MULTIPLIER_BTN = (1793, 176)              # the cycle button right of the value
 SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
+PREVIEW_SETTLE = 1.5                       # s after a screen appears: its settled picture
+PREVIEW_EVERY = 10.0                       # s between pictures of the same screen
+PREVIEW_WIDTH = 960
 FINAL_TOTAL_REGION = (760, 490, 390, 85)  # right-aligned number: room for 5 digits, clear of "Final Total"
 
 
@@ -208,6 +212,28 @@ class Bot:
             raise Stop(why or "stop requested (Stop button or stop.sh)")
         if self.stop_key and self.stop_key.pressed.is_set():
             raise Stop(f"{self.stop_key.key} key pressed")
+
+    def save_preview(self, screen, img, now, changed):
+        """The window shows what the game looks like: preview/<screen>.jpg, a reduced copy,
+        taken when the screen appears (some are left within a second), again PREVIEW_SETTLE s
+        later once it has settled, then every PREVIEW_EVERY s while it stays. Written to a temporary file and renamed, so the window
+        never reads half a picture. Never logs, never stops the bot."""
+        if changed:
+            self.preview_due = now
+        if not screen or now < getattr(self, "preview_due", 0):
+            return
+        self.preview_due = now + (PREVIEW_SETTLE if changed else PREVIEW_EVERY)
+        try:
+            PREVIEW_DIR.mkdir(exist_ok=True)
+            h, w = img.shape[:2]
+            small = cv2.resize(img, (PREVIEW_WIDTH, round(h * PREVIEW_WIDTH / w)), interpolation=cv2.INTER_AREA)
+            ok, data = cv2.imencode(".jpg", small, [cv2.IMWRITE_JPEG_QUALITY, 82])
+            if ok:
+                tmp = PREVIEW_DIR / f"{screen}.jpg.tmp"
+                tmp.write_bytes(data.tobytes())
+                os.replace(tmp, PREVIEW_DIR / f"{screen}.jpg")
+        except Exception:
+            pass
 
     def look(self):
         """Capture the game. If the window vanishes (restart, crash), keep looking for it
@@ -1082,6 +1108,7 @@ class Bot:
                 img = self.look()
                 screen = self.identify(img)
                 now = time.time()
+                self.save_preview(screen, img, now, screen != last_screen)
                 if screen != last_screen:
                     log.info("screen: %s", screen or "unknown")
                     if screen == "battle":

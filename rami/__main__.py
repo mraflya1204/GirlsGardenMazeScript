@@ -12,6 +12,10 @@ MIGRATED = migrate_config()  # before ensure_config: old MLGG settings win over 
 ensure_config()
 setup_tesseract()
 
+if sys.argv[1:2] == ["config"]:  # the window reading / writing settings: no bot, no log
+    from .config import cli
+    sys.exit(cli(sys.argv[2:]))
+
 from . import sessions  # noqa: E402
 from .bot import Bot, load_config  # noqa: E402  (after the config exists)
 from .version import VERSION  # noqa: E402

@@ -1,0 +1,226 @@
+[
+ {
+  "raw": "02:14:36  === session start 2026-12-14 02:14:36 · R.A.M.I. dev · dry run off · file 2026-12-14_02-14-36.log ===",
+  "time": "02:14:36",
+  "kind": "divider",
+  "text": "✦ New dive started 02:14:36 ✦",
+  "muted": "",
+  "natural": "=== session start 2026-12-14 02:14:36 · R.A.M.I. dev · dry run off · file 2026-12-14_02-14-36.log ===",
+  "stop": null
+ },
+ {
+  "raw": "02:14:36  settings: control automatic · exit early after 2 deaths · floor step 10 · stop key End · keep 50 logs",
+  "time": "02:14:36",
+  "kind": "info",
+  "text": "settings: control automatic · exit early after 2 deaths · floor step 10 · stop key End · keep 50 logs",
+  "muted": "",
+  "natural": "settings: control automatic · exit early after 2 deaths · floor step 10 · stop key End · keep 50 logs",
+  "stop": null
+ },
+ {
+  "raw": "02:14:36  control: background — the game is inside gamescope (:3): the bot doesn't touch your mouse or windows",
+  "time": "02:14:36",
+  "kind": "info",
+  "text": "control: background, the game is inside gamescope (:3): the bot doesn't touch your mouse or windows",
+  "muted": "",
+  "natural": "control: background, the game is inside gamescope (:3): the bot doesn't touch your mouse or windows",
+  "stop": null
+ },
+ {
+  "raw": "02:14:37  screen: maze_dive",
+  "time": "02:14:37",
+  "kind": "screen",
+  "text": "Maze Dive menu",
+  "muted": "maze_dive",
+  "natural": "screen: maze_dive",
+  "stop": null
+ },
+ {
+  "raw": "02:14:37  click Prepare at (1650, 826) (pressed (1653, 825))",
+  "time": "02:14:37",
+  "kind": "action",
+  "text": "Pressed Prepare",
+  "muted": "(1650, 826) (pressed (1653, 825))",
+  "natural": "click Prepare at (1650, 826) (pressed (1653, 825))",
+  "stop": null
+ },
+ {
+  "raw": "02:14:41  click Prepare at (1650, 826) (pressed (1650, 828), try 2)",
+  "time": "02:14:41",
+  "kind": "action",
+  "text": "Pressed Prepare",
+  "muted": "(1650, 826) (pressed (1650, 828), try 2)",
+  "natural": "click Prepare at (1650, 826) (pressed (1650, 828), try 2)",
+  "stop": null
+ },
+ {
+  "raw": "02:14:44  [dry-run] would click Explore at (1687, 945)",
+  "time": "02:14:44",
+  "kind": "action",
+  "text": "Would press Explore",
+  "muted": "(1687, 945)",
+  "natural": "[dry-run] would click Explore at (1687, 945)",
+  "stop": null
+ },
+ {
+  "raw": "02:14:47  screen: unknown",
+  "time": "02:14:47",
+  "kind": "screen",
+  "text": "Detecting…",
+  "muted": "unknown",
+  "natural": "screen: unknown",
+  "stop": null
+ },
+ {
+  "raw": "02:14:58  relics offered: ['Worm Crush _\\\\“', 'Life-X .', 'Harvest | i‘']",
+  "time": "02:14:58",
+  "kind": "info",
+  "text": "relics offered: ['Worm Crush _\\\\“', 'Life-X .', 'Harvest | i‘']",
+  "muted": "",
+  "natural": "relics offered: ['Worm Crush _\\\\“', 'Life-X .', 'Harvest | i‘']",
+  "stop": null
+ },
+ {
+  "raw": "02:15:01  keeping highlighted node (battle)",
+  "time": "02:15:01",
+  "kind": "info",
+  "text": "keeping highlighted node (battle)",
+  "muted": "",
+  "natural": "keeping highlighted node (battle)",
+  "stop": null
+ },
+ {
+  "raw": "02:15:20  risky battle node selected",
+  "time": "02:15:20",
+  "kind": "info",
+  "text": "risky battle node selected",
+  "muted": "",
+  "natural": "risky battle node selected",
+  "stop": null
+ },
+ {
+  "raw": "02:20:01  PAUSED: another window covers the game — waiting until it's visible",
+  "time": "02:20:01",
+  "kind": "warning",
+  "text": "PAUSED: another window covers the game, waiting until it's visible",
+  "muted": "",
+  "natural": "PAUSED: another window covers the game, waiting until it's visible",
+  "stop": null
+ },
+ {
+  "raw": "02:20:11  resumed — the game is visible again",
+  "time": "02:20:11",
+  "kind": "resumed",
+  "text": "resumed, the game is visible again",
+  "muted": "",
+  "natural": "resumed, the game is visible again",
+  "stop": null
+ },
+ {
+  "raw": "02:21:00  the game window isn't visible — minimised or on another desktop? — waiting for it",
+  "time": "02:21:00",
+  "kind": "info",
+  "text": "the game window isn't visible, minimised or on another desktop?, waiting for it",
+  "muted": "",
+  "natural": "the game window isn't visible, minimised or on another desktop?, waiting for it",
+  "stop": null
+ },
+ {
+  "raw": "02:22:00  multiplier didn't reach MAX after 4 presses — leaving it",
+  "time": "02:22:00",
+  "kind": "warning",
+  "text": "multiplier didn't reach MAX after 4 presses, leaving it",
+  "muted": "",
+  "natural": "multiplier didn't reach MAX after 4 presses, leaving it",
+  "stop": null
+ },
+ {
+  "raw": "02:26:19  === run 1 finished — Tatsumiya Ore final total: 1394 ===",
+  "time": "02:26:19",
+  "kind": "run",
+  "text": "Run 1 finished · 1394 Tatsumiya Ore",
+  "muted": "",
+  "natural": "=== run 1 finished, Tatsumiya Ore final total: 1394 ===",
+  "stop": null
+ },
+ {
+  "raw": "02:26:20  STOPPED: stop requested (Stop button or stop.sh)",
+  "time": "02:26:20",
+  "kind": "stopped",
+  "text": "STOPPED: stop requested (Stop button or stop.sh)",
+  "muted": "",
+  "natural": "STOPPED: stop requested (Stop button or stop.sh)",
+  "stop": [
+   "asked",
+   null,
+   null
+  ]
+ },
+ {
+  "raw": "02:26:21  STOPPED: unrecognised screen — screenshot: unknown/20261214-014029.png",
+  "time": "02:26:21",
+  "kind": "error",
+  "text": "STOPPED: unrecognised screen. Screenshot: unknown/20261214-014029.png",
+  "muted": "",
+  "natural": "STOPPED: unrecognised screen. Screenshot: unknown/20261214-014029.png",
+  "stop": [
+   "problem",
+   "R.A.M.I. didn't recognise this screen",
+   "Close any pop-up or go back to a Maze Dive screen, then press Start. A screenshot was saved."
+  ]
+ },
+ {
+  "raw": "02:26:22  Traceback (most recent call last):",
+  "time": "02:26:22",
+  "kind": "error",
+  "text": "Traceback (most recent call last):",
+  "muted": "",
+  "natural": "Traceback (most recent call last):",
+  "stop": null
+ },
+ {
+  "raw": "02:26:22    File \"x.py\", line 3, in <module>",
+  "time": "02:26:22",
+  "kind": "error",
+  "text": "  File \"x.py\", line 3, in <module>",
+  "muted": "",
+  "natural": "  File \"x.py\", line 3, in <module>",
+  "stop": null
+ },
+ {
+  "raw": "02:26:22  ValueError: boom",
+  "time": "02:26:22",
+  "kind": "error",
+  "text": "ValueError: boom",
+  "muted": "",
+  "natural": "ValueError: boom",
+  "stop": null
+ },
+ {
+  "raw": "02:26:20  runs completed: 1, Tatsumiya Ore earned: 394",
+  "time": "02:26:20",
+  "kind": "info",
+  "text": "runs completed: 1, Tatsumiya Ore earned: 394",
+  "muted": "",
+  "natural": "runs completed: 1, Tatsumiya Ore earned: 394",
+  "stop": null
+ },
+ {
+  "raw": "02:26:20  === session end 2026-12-14 02:26:20 · duration 0:04:09 · runs 1 · Ore 394 · code 0 · exit: stop requested (Stop button or stop.sh) ===",
+  "time": "02:26:20",
+  "kind": "divider",
+  "text": "✦ Dive ended 02:26:20 · 0:04:09 · 1 run · 394 Ore ✦",
+  "muted": "stop requested (Stop button or stop.sh)",
+  "natural": "=== session end 2026-12-14 02:26:20 · duration 0:04:09 · runs 1 · Ore 394 · code 0 · exit: stop requested (Stop button or stop.sh) ===",
+  "stop": null
+ },
+ {
+  "raw": "--- stop requested ---",
+  "time": "",
+  "kind": "note",
+  "text": "stop requested",
+  "muted": "",
+  "natural": "--- stop requested ---",
+  "stop": null
+ }
+]

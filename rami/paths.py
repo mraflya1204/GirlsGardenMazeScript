@@ -21,6 +21,7 @@ CONFIG_DIR = APP_DIR / "config"
 LOG_DIR = APP_DIR / "logs"
 UNKNOWN_DIR = APP_DIR / "unknown"
 STOP_FILE = APP_DIR / "STOP"
+PREVIEW_DIR = APP_DIR / "preview"  # the latest picture of each screen, for the window
 
 
 def migrate_config():

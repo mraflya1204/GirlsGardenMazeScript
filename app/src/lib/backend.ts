@@ -1,0 +1,97 @@
+// Everything the screens ask of the outside world: the bot process, settings files, session
+// logs, folders. In the app this is the Rust side (src-tauri); in a plain browser during
+// development (`npm run dev`) a mock bot replays a made-up session instead.
+
+export interface ShopRow {
+  menu: "type_gear" | "artifacts" | "mining";
+  enabled: boolean;
+  tabs: string[];        // type_gear / artifacts: all three, in visiting order
+  skip: string[];
+  items: string[];       // mining: all three, in buying order
+  skip_items: string[];
+}
+export interface Unit { name: string; owner: string; rarity: "LR" | "Any"; type: string; attribute: string }
+export interface Config {
+  relics: string[];
+  known_relics: string[];
+  shop: ShopRow[];
+  borrow: boolean;
+  units: Unit[];
+  area_step: number;
+  exit_early: boolean;
+  exit_after_deaths: number;
+  stop_key: string;
+  log_keep: number;
+  input_mode: "automatic" | "cursor";
+  check_updates: boolean;
+}
+export interface SessionInfo {
+  name: string;            // 2026-12-14_01-10-17.log
+  start: string;           // 2026-12-14 01:10:17
+  dry: boolean;
+  complete: boolean;       // has its footer (false: running, or it ended unexpectedly)
+  end: string | null;
+  duration: string | null;
+  runs: number | null;
+  ore: number | null;
+  code: string | null;
+  reason: string | null;
+  picture: boolean;
+}
+export interface AppInfo { version: string; root: string; platform: string }
+
+export interface Backend {
+  info(): Promise<AppInfo>;
+  start(): Promise<void>;
+  stop(why?: string): Promise<void>;
+  running(): Promise<boolean>;
+  /** A line of the bot's output (or the window's own "--- … ---" note). */
+  onLine(cb: (line: string) => void): void;
+  onExit(cb: (code: number | null) => void): void;
+  /** The game's latest picture: which screen, and the image (a data: URL). */
+  onFrame(cb: (screen: string, url: string) => void): void;
+  getConfig(): Promise<Config>;
+  setConfig(values: Partial<Config>): Promise<void>;
+  sessions(): Promise<SessionInfo[]>;
+  readSession(name: string): Promise<string>;
+  picture(name: string): Promise<string | null>;
+  openFolder(which: "logs" | "unknown"): Promise<void>;
+  openLog(name: string): Promise<void>;
+  saveLogAs(name: string): Promise<boolean>;
+}
+
+const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+
+async function tauriBackend(): Promise<Backend> {
+  const { invoke } = await import("@tauri-apps/api/core");
+  const { listen } = await import("@tauri-apps/api/event");
+  return {
+    info: () => invoke("app_info"),
+    start: () => invoke("start_bot"),
+    stop: (why = "") => invoke("stop_bot", { why }),
+    running: () => invoke("bot_running"),
+    onLine: (cb) => void listen<string>("bot-line", (e) => cb(e.payload)),
+    onExit: (cb) => void listen<number | null>("bot-exit", (e) => cb(e.payload)),
+    onFrame: (cb) => void listen<{ screen: string; url: string }>("frame", (e) => cb(e.payload.screen, e.payload.url)),
+    getConfig: () => invoke("config_get"),
+    setConfig: (values) => invoke("config_set", { values }),
+    sessions: () => invoke("list_sessions"),
+    readSession: (name) => invoke("read_session", { name }),
+    picture: (name) => invoke("session_picture", { name }),
+    openFolder: (which) => invoke("open_folder", { which }),
+    openLog: (name) => invoke("open_log", { name }),
+    saveLogAs: async (name) => {
+      const { save } = await import("@tauri-apps/plugin-dialog");
+      const dest = await save({ defaultPath: name, filters: [{ name: "Log", extensions: ["log", "txt"] }] });
+      if (!dest) return false;
+      await invoke("save_log_as", { name, dest });
+      return true;
+    },
+  };
+}
+
+export const backend: Backend = inTauri
+  ? await tauriBackend()
+  : import.meta.env.DEV
+    ? (await import("./mock.ts")).mockBackend()
+    : (() => { throw new Error("R.A.M.I. runs as an app"); })();

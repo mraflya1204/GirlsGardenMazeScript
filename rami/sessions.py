@@ -2,6 +2,7 @@
 
   logs/2026-12-14_01-10-17.log        a session started at that time
   logs/2026-12-14_01-10-17_dry.log    the same for a dry run
+  logs/2026-12-14_01-10-17.jpg        a picture from that session (the window keeps it)
   logs/bot.log                        the single log from before R.A.M.I.: never written or deleted
 
 Every line keeps the bot's format, "HH:MM:SS  message". The first lines are the header and
@@ -90,7 +91,8 @@ def prune(keep: int, current: Path | None = None):
             p.unlink()
             removed.append(p.name)
         except OSError:
-            pass
+            continue
+        p.with_suffix(".jpg").unlink(missing_ok=True)  # its picture, kept by the window
     return removed
 
 

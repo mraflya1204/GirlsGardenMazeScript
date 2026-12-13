@@ -6,3 +6,4 @@ STOP
 build/
 dist/
 rami/_version.py
+preview/
