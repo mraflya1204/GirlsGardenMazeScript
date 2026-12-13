@@ -1,7 +1,7 @@
 """Where things live, from source and in the Windows exe.
 
 From source both are the project folder. In the exe (PyInstaller, one-folder build):
-  RES_DIR  read-only files shipped inside the exe folder: templates/, the default config/
+  RES_DIR  read-only files shipped inside the exe folder: templates/, assets/, the default config/
   APP_DIR  the folder MLGG.exe is in: config/ (editable), logs/, unknown/, STOP, tesseract/
 """
 import shutil
@@ -16,6 +16,7 @@ else:
     RES_DIR = APP_DIR = Path(__file__).resolve().parent.parent
 
 TEMPLATE_DIR = RES_DIR / "templates"
+ASSET_DIR = RES_DIR / "assets"  # logo / window icon
 CONFIG_DIR = APP_DIR / "config"
 LOG_DIR = APP_DIR / "logs"
 UNKNOWN_DIR = APP_DIR / "unknown"

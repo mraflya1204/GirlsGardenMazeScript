@@ -17,7 +17,7 @@ from tkinter import font as tkfont
 from tkinter import ttk
 
 from . import updater
-from .paths import APP_DIR as ROOT, CONFIG_DIR, FROZEN, STOP_FILE, UNKNOWN_DIR  # noqa: E402
+from .paths import APP_DIR as ROOT, ASSET_DIR, CONFIG_DIR, FROZEN, STOP_FILE, UNKNOWN_DIR  # noqa: E402
 from .version import VERSION
 STOP_GRACE = 15        # seconds to wait for a clean stop before killing the bot
 MAX_LINES = 5000       # older log lines are dropped from the window (logs/bot.log keeps all)
@@ -96,6 +96,13 @@ class App:
         # Header: title + status pill
         header = tk.Frame(root, bg=BG)
         header.pack(fill="x", padx=20, pady=(18, 12))
+        try:  # window / taskbar icon (also used by the Settings window) and the header logo
+            self.icon = tk.PhotoImage(file=str(ASSET_DIR / "logo.png"))
+            root.iconphoto(True, self.icon)
+            self.logo = tk.PhotoImage(file=str(ASSET_DIR / "logo_small.png"))
+            tk.Label(header, image=self.logo, bg=BG).pack(side="left", padx=(0, 8))
+        except tk.TclError:
+            pass
         tk.Label(header, text="Maze Dive", font=f_title, bg=BG, fg=TEXT).pack(side="left")
         tk.Label(header, text="  Muv-Luv Girls Garden X", font=f_body, bg=BG, fg=MUTED).pack(
             side="left", pady=(4, 0))
@@ -443,7 +450,7 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
         except Exception:
             pass
-    root = tk.Tk()
+    root = tk.Tk(className="MLGG")
     App(root)
     root.mainloop()
 
