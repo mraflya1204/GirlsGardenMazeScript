@@ -6,5 +6,5 @@ MPLUSRounded1c-Regular.ttf, -Bold.ttf, -ExtraBold.ttf
 
 MochiyPopOne-Regular.ttf
     Mochiy Pop One, from https://github.com/google/fonts (ofl/mochiypopone)
-    SIL Open Font License 1.1: OFL-MochiyPopOne.txt. Subset to Latin letters and punctuation
-    (it is only used for the app title); the licence names no Reserved Font Name.
+    SIL Open Font License 1.1: OFL-MochiyPopOne.txt. Unmodified (full version, with kana and kanji).
+
