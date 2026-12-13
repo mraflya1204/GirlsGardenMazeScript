@@ -17,7 +17,12 @@ Run
    config\settings.yaml).
 2. Open MLGG.exe, put it beside the game (not on top of it: the bot pauses rather
    than click another window), go to any Maze Dive screen and press Start.
-3. Don't use the mouse while it runs: the bot moves the real pointer.
+3. Control (the switch beside Dry run; applies at the next Start):
+   Cursor    - the bot moves the real mouse pointer: don't use the mouse meanwhile.
+   Automatic - the bot presses the game by touch: your mouse and the window you
+               work in are left alone. If another window covers a spot, the game is
+               brought up for that moment without taking the focus. Needs Windows 8
+               or newer; if touch can't work, the log says so and Cursor is used.
 
 Stop: the Stop button, End while the game is the active window, or stop.bat.
 

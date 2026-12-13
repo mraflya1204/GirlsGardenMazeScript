@@ -5,8 +5,8 @@ from pathlib import Path
 
 root = Path(SPECPATH).parent
 datas = [(str(root / "templates"), "templates"), (str(root / "config"), "config")]
-hidden = ["mlgg.game_windows", "mlgg.settings_window", "mlgg.bot", "mlgg.updater", "mlgg.version"]
-excludes = ["evdev", "Xlib", "mlgg.game_linux", "matplotlib", "scipy", "pandas"]  # PIL: pytesseract needs it
+hidden = ["mlgg.game_windows", "mlgg.touch_windows", "mlgg.settings_window", "mlgg.bot", "mlgg.updater", "mlgg.version"]
+excludes = ["evdev", "Xlib", "mlgg.game_linux", "mlgg.touch_linux", "matplotlib", "scipy", "pandas"]  # PIL: pytesseract needs it
 
 gui_a = Analysis([str(root / "windows" / "mlgg_gui.py")], pathex=[str(root)], datas=datas,
                  hiddenimports=hidden, excludes=excludes)

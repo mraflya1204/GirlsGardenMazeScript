@@ -20,7 +20,15 @@ rather than click it. The full log is also in `logs/bot.log`.
 .venv/bin/python -m mlgg --dry-run  # only watch and log what it would click
 ```
 
-Start it from any Maze Dive screen. The bot moves your real mouse pointer, so don't use the mouse while it runs.
+Start it from any Maze Dive screen.
+
+**Control** (the switch beside Dry run, or `input_mode` in `config/settings.yaml`; applies at the next Start):
+
+- **Cursor**: the bot moves your real mouse pointer, so don't use the mouse while it runs.
+- **Automatic**: the bot presses the game by touch and leaves your mouse alone, so you can use
+  the PC meanwhile. The spots it presses must be visible: on Linux the bot pauses while
+  another window covers one; on Windows it briefly brings the game up without taking the
+  focus. If touch can't work on the PC, the bot says so in the log and uses the cursor.
 
 ## Windows
 
@@ -98,3 +106,8 @@ The relic, shop, support and floor-step settings can also be edited in the windo
 **Settings** (bottom right). Changes apply from the next Start.
 
 Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.
+Automatic mode (`mlgg/touch_linux.py`) uses a virtual touchscreen there instead: KWin ties it
+to the game's monitor, and before each press a small KWin script checks the game is the topmost
+window at that spot (and hands the focus back afterwards if the game took it). It needs KDE Plasma
+on Wayland. On Windows (`mlgg/touch_windows.py`) it is touch injection with an anchor finger on an
+invisible window of the bot's own, the "AnchoredTouch" technique from MaaFramework.

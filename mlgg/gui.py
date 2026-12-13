@@ -138,6 +138,12 @@ class App:
         self.dry_lbl.bind("<Button-1>", lambda _: self.toggle_dry())
         self.dry.trace_add("write", lambda *_: self.draw_dry())
         self.draw_dry()
+        # Control: how the bot presses. Saved in settings.yaml; used from the next Start.
+        self.mode_lbl = tk.Label(bar, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)
+        self.mode_lbl.pack(side="left")
+        self.mode_lbl.bind("<Button-1>", lambda _: self.toggle_mode())
+        self.mode = "automatic" if str(self.setting("input_mode", "cursor")).lower() == "automatic" else "cursor"
+        self.draw_mode()
         for text, action in (("Screenshots ↗", self.open_unknown), ("Settings", self.open_settings)):
             link = tk.Label(bar, text=text, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)
             link.pack(side="right")
@@ -266,6 +272,20 @@ class App:
     def draw_dry(self):
         on = self.dry.get()
         self.dry_lbl.config(text=("◉" if on else "○") + "  Dry run", fg=AMBER if on else MUTED)
+
+    def toggle_mode(self):
+        if self.proc and self.proc.poll() is None:
+            return  # applies at Start: don't change it under a running bot
+        from .settings_window import write_setting
+        self.mode = "cursor" if self.mode == "automatic" else "automatic"
+        write_setting("input_mode", self.mode,
+                      "cursor: the bot moves your mouse | automatic: touch, your mouse stays free")
+        self.draw_mode()
+
+    def draw_mode(self):
+        auto = self.mode == "automatic"
+        self.mode_lbl.config(text="Control:  " + ("Automatic" if auto else "Cursor") + "  ⇄",
+                             fg=ACCENT if auto else MUTED)
 
     def set_state(self, text, colour):
         self.pill.config(text="●  " + text, fg=colour)

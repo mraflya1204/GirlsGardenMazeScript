@@ -47,8 +47,10 @@ class StopKey(threading.Thread):
 
 
 class Game:
-    def __init__(self, title: str, x_display: str = ":0", fit_window=True):
+    def __init__(self, title: str, x_display: str = ":0", fit_window=True, input_mode: str = "cursor"):
         self.title = title
+        self.input_mode = input_mode
+        self.touch = None
         self.env = {**os.environ, "DISPLAY": x_display}
         self.dpy = display.Display(x_display)
         self.root = self.dpy.screen().root
@@ -88,7 +90,28 @@ class Game:
         return img
 
     # ---------- input ----------
-    def open_input(self):
+    def open_input(self) -> str:
+        """Get ready to press. Returns how the bot will press, for the log."""
+        if self.input_mode == "automatic":
+            try:
+                from .touch_linux import TouchScreen
+                t = TouchScreen(self.title)
+                try:
+                    t.open()
+                except Exception:
+                    t.close()
+                    raise
+                self.touch = t
+                return f"automatic (touch on {t.output['name']}: your mouse cursor stays free)"
+            except Exception as err:
+                self.touch = None
+                note = f"cursor — automatic mode isn't available here ({err})"
+        else:
+            note = "cursor (the bot moves the mouse)"
+        self._open_tablet()
+        return note
+
+    def _open_tablet(self):
         cap = {
             e.EV_KEY: [e.BTN_LEFT, e.BTN_RIGHT, e.BTN_MIDDLE],
             e.EV_REL: [e.REL_WHEEL],
@@ -99,6 +122,9 @@ class Game:
         time.sleep(2.0)  # give KWin time to register the new device
 
     def close(self):
+        if self.touch:
+            self.touch.close()
+            self.touch = None
         if self.ui:
             self.ui.close()
             self.ui = None
@@ -135,6 +161,8 @@ class Game:
         wx, wy, w, h = self._geometry()
         sx = wx + x * w / REF_W
         sy = wy + y * h / REF_H
+        if self.touch:  # automatic mode: a touch, the mouse pointer isn't moved
+            return self.touch.press(sx, sy, verify)
         # Unity only registers the press after the pointer has hovered the button.
         for dx in (-20, -10, 0):
             self._move_screen(sx + dx, sy)

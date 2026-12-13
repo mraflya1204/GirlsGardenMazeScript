@@ -157,6 +157,11 @@ def inside(pt, rect):
     return x <= pt[0] < x + w and y <= pt[1] < y + h
 
 
+def input_mode(settings) -> str:
+    """How the bot presses: "cursor" (moves the mouse) or "automatic" (touch; mouse left free)."""
+    return "automatic" if str(settings.get("input_mode", "cursor")).strip().lower() == "automatic" else "cursor"
+
+
 class Bot:
     def __init__(self, settings: dict, relic_priority: list[str], support_priority: list[str],
                  helper_priority: list[dict], dry_run=False):
@@ -166,7 +171,8 @@ class Bot:
         self.helpers = helper_priority
         self.dry = dry_run
         self.game = Game(settings["window_title"], settings.get("x_display", ":0"),
-                         fit_window=settings.get("fit_game_window", True))
+                         fit_window=settings.get("fit_game_window", True),
+                         input_mode=input_mode(settings))
         self.runs = 0
         self.ore_log = []
         self.last_img = None
@@ -1014,7 +1020,7 @@ class Bot:
             log.info("couldn't reserve the %s key (%s) — use %s or Ctrl+C", key, err, STOP_SCRIPT)
         self.game.find_window()
         if not self.dry:
-            self.game.open_input()
+            log.info("control: %s", self.game.open_input())
         handlers = self.handlers()
         last_screen, since = None, time.time()
         idle_since = time.time()

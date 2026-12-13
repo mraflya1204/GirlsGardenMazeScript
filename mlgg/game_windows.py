@@ -162,9 +162,11 @@ def _mouse(flags, data=0):
 
 
 class Game:
-    def __init__(self, title: str, x_display=None, fit_window: bool = True):
+    def __init__(self, title: str, x_display=None, fit_window: bool = True, input_mode: str = "cursor"):
         self.title = title
         self.fit_window = fit_window
+        self.input_mode = input_mode
+        self.touch = None
         self.win = None
         self.ui = True  # nothing to open on Windows; kept for the shared interface
         self.warned_shape = False
@@ -274,11 +276,21 @@ class Game:
             user32.ReleaseDC(None, screen)
 
     # ---------- input ----------
-    def open_input(self):
-        pass  # Windows needs no virtual device
+    def open_input(self) -> str:
+        """Get ready to press. Returns how the bot will press, for the log."""
+        if self.input_mode == "automatic":
+            try:
+                from .touch_windows import touch_pad
+                self.touch = touch_pad()
+                return "automatic (touch: your mouse cursor stays free)"
+            except Exception as err:
+                self.touch = None
+                return f"cursor — automatic mode isn't available here ({err})"
+        return "cursor (the bot moves the mouse)"
 
     def close(self):
-        pass
+        if self.touch:
+            self.touch.close()
 
     def _to_screen(self, x, y):
         wx, wy, w, h = self._geometry()
@@ -307,6 +319,12 @@ class Game:
         """Click at reference-space (x, y) inside the game. Returns True if pressed, False
         (without pressing) if the game isn't under the pointer, None (without pressing) if
         verify() — called after hovering, right before the press — says the screen changed."""
+        if self.touch:
+            if self.win is None or not user32.IsWindow(self.win):
+                self.find_window()
+            gx, gy, gw, gh = self._geometry()
+            sx, sy = self._to_screen(x, y)
+            return self.touch.press(self.win, sx, sy, (gx, gy, gw, gh), verify)
         sx, sy = self._to_screen(x, y)
         for dx in (-20, -10, 0):  # Unity only registers a press after the pointer hovered it
             user32.SetCursorPos(sx + dx, sy)
