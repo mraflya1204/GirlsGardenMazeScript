@@ -110,7 +110,7 @@ It never clicks the top bar (premium currency "+", home, mail, menu) or the bott
 If the game hangs on the empty cave background (server reset), it just stops, without a screenshot.
 A "…Refreshed" notice (e.g. Daily Exchange Refreshed) over any screen is closed with its Close/OK button.
 When it meets something it doesn't know (a new pop-up, relics that aren't in the list) it stops and saves a
-screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
+screenshot in `unknown/`. Every action is logged to the session's own file in `logs/`.
 
 ## Files
 
@@ -126,8 +126,34 @@ screenshot in `unknown/`. Every action is logged to `logs/bot.log`.
 - `reference/`: full screenshots each rule was made from
 - `rami/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
 
-The relic, shop, support and floor-step settings can also be edited in the window:
-**Settings** (bottom right). Changes apply from the next Start.
+## Settings window
+
+Everything above can also be edited in the window: **⚙ Settings** (top right of the tabs). Save
+(Ctrl+S) writes the files in `config/`; the bot uses them from the next Start. In the lists, drag a
+row by its ≡ (or Alt+↑/↓, Alt+Home for the top), Delete removes it, Ctrl+Z undoes any edit.
+
+- **Relics**: pick order on SELECT RELIC, best first. Names are matched against the card title
+  (typos tolerated); if no listed relic is offered, the bot takes the middle card. While typing a
+  new name it suggests relic names seen in the game (Tab takes the first) and warns if the name is
+  already listed. Any name can be added.
+- **Shop**: the Tune-up shop is visited top to bottom (Daily never). A menu's switch turns it off.
+  Click a tab to skip it (✕) or buy there again (✓); drag a tab, or press ◀, to buy there earlier.
+  "Every item maxed" only counts what's switched on.
+- **Support**: units to rent after a boss, best first. The bot picks the unit's type on "Select
+  type", its attribute on "Select attribute", then joins it by name (card title) from the first 4
+  helpers; no match: Leave. Owner is optional (empty accepts any owner). With borrowing off it
+  always presses Leave.
+- **Floor step**: once every switched-on Tune-up item is maxed, the Start Area is raised by this
+  many floors (1–200, one arrow press each).
+- **Exit early**: on Select Route, end the run (Suspend, then End Dive) once this many allies have
+  died in it, counted from the most characters seen in the run (a support unit joining isn't a
+  revival). Off: never.
+- **Stop key**: stops the bot while the game or the R.A.M.I. window is active, like the Stop
+  button. Change… then press the key; Esc cancels.
+- **Logs**: how many session logs to keep in `logs/` (`log_keep`, default 50). The oldest are
+  deleted at the next Start; other files there are never touched.
+
+On the Dive tab, hovering the Ore number shows the all-time total: every session still kept in `logs/`.
 
 Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.
 Automatic mode (`rami/touch_linux.py`) uses a virtual touchscreen there instead: KWin ties it

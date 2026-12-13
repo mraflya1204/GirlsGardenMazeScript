@@ -192,10 +192,8 @@ class App:
         cards = tk.Frame(dive, bg=T.BG)
         cards.pack(fill="x", padx=p(T.PAD - T.GLOW_SIZE))
         self.screen, self.runs, self.ore = tk.StringVar(value="–"), tk.StringVar(value="0"), tk.StringVar(value="0")
-        self.value_labels, self.captions = {}, {}
-        for i, (label, var, caption) in enumerate((("SCREEN", self.screen, "where the game is now"),
-                                                   ("RUNS", self.runs, "this session"),
-                                                   ("ORE EARNED", self.ore, "this session"))):
+        self.value_labels = {}
+        for i, (label, var) in enumerate((("SCREEN", self.screen), ("RUNS", self.runs), ("ORE EARNED", self.ore))):
             card = ui.Card(cards, pad=12)
             card.grid(row=0, column=i, sticky="nsew")
             cards.columnconfigure(i, weight=2 if i == 0 else 1, uniform="cards")
@@ -207,9 +205,7 @@ class App:
             value = tk.Label(card.body, textvariable=var, font=T.font("value"), bg=T.SURFACE, fg=T.TEXT,
                              anchor="w")
             value.pack(fill="x")
-            cap = tk.Label(card.body, text=caption, font=f_hint, bg=T.SURFACE, fg=T.FAINT, anchor="w")
-            cap.pack(fill="x")
-            self.value_labels[label], self.captions[label] = value, cap
+            self.value_labels[label] = value
 
         # Why the bot stopped: a coral banner with what to do, or a quiet line for a stop you asked for
         self.reason = tk.StringVar(value="")
@@ -256,9 +252,8 @@ class App:
         self.draw_alltime()
         root.bind("<Control-Return>", lambda _: self.start())
         root.bind("<Control-KP_Enter>", lambda _: self.start())
-        ui.Tooltip(self.captions["ORE EARNED"], lambda: "All-time: the Ore of every session still kept in "
-                   f"logs/ (the newest {sessions.keep_count({'log_keep': self.setting('log_keep', 50)})}; "
-                   "change it in Settings › Logs)")
+        ui.Tooltip(self.value_labels["ORE EARNED"], lambda: f"This session. All-time: {self.alltime_total:,} "
+                   "(every session still kept in logs/)")
 
         self.root.after(100, self.pump)
         self.stop_binds = []
@@ -660,7 +655,7 @@ class App:
                 tx.config(text="")
 
     def draw_alltime(self):
-        """The Ore card's caption: this session, and all sessions still kept in logs/."""
+        """All-time Ore: every session still kept in logs/ (plus this one while it runs)."""
         if self.alltime_base is None:
             running = self.proc and self.proc.poll() is None
             # while running, this session's file has no footer yet: its Ore is added live
@@ -668,7 +663,7 @@ class App:
             if not running:
                 self.alltime_running = False
         total = self.alltime_base + (self.ore_total if getattr(self, "alltime_running", False) else 0)
-        self.captions["ORE EARNED"].config(text=f"this session · all-time {total:,}")
+        self.alltime_total = total  # shown on hover over the Ore number
 
 def main():
     from .paths import ensure_config, migrate_config

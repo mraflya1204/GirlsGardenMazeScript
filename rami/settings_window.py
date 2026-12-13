@@ -332,7 +332,6 @@ class SettingsWindow:
         self.f_btn, self.f_head = T.font("button"), T.font("head")
         self.restoring = False
         self.undo_stack = []
-        self.summaries = {}
 
         self.relics = read_relics()
         self.shop = read_shop()
@@ -454,11 +453,9 @@ class SettingsWindow:
         return self.canon() != self.saved
 
     def changed(self, message=None, undo=False):
-        """After any edit: summaries, the unsaved dot, and a note."""
+        """After any edit: the unsaved dot, and a note."""
         if self.restoring:
             return
-        for label, text in self.summaries.values():
-            label.config(text=text())
         dirty = self.dirty()
         self.save_btn.set_text("Save  •" if dirty else "Save")
         self.top.title("R.A.M.I. · Settings" + ("  • unsaved" if dirty else ""))
@@ -502,41 +499,13 @@ class SettingsWindow:
         self.pages[name].pack(fill="both", expand=True, padx=T.px(16), pady=T.px(12))
         self.current = name
 
-    def page(self, name, summary, howto):
-        """A page: a one-line summary that follows the edits, and a "How this works" section
-        (closed by default) with the details."""
-        page = tk.Frame(self.body, bg=T.SURFACE)
-        top = tk.Frame(page, bg=T.SURFACE)
-        top.pack(fill="x", pady=(0, T.px(10)))
-        lbl = tk.Label(top, font=self.f_btn, bg=T.SURFACE, fg=T.TEXT, anchor="w", justify="left")
-        lbl.pack(side="left", fill="x", expand=True)
-        self.summaries[name] = (lbl, summary)
-        text = tk.Label(page, text=howto, font=self.f_small, bg=T.SURFACE, fg=T.MUTED, anchor="w",
-                        justify="left", wraplength=T.px(640))
-        link = tk.Label(top, text="How this works ▸", font=self.f_small, bg=T.SURFACE, fg=T.PINK_SOFT,
-                        cursor="hand2", takefocus=1)
-        link.pack(side="right")
-
-        def flip(_=None):
-            if text.winfo_ismapped():
-                text.pack_forget()
-                link.config(text="How this works ▸")
-            else:
-                text.pack(fill="x", pady=(0, T.px(10)), after=top)
-                link.config(text="How this works ▾")
-        link.bind("<Button-1>", flip)
-        link.bind("<KeyPress-Return>", flip)
-        link.bind("<KeyPress-space>", flip)
-        return page
+    def page(self, name):
+        """A page. (Its explanation lives in the README, not on screen.)"""
+        return tk.Frame(self.body, bg=T.SURFACE)
 
     # ------------------------------------------------------------ relics
     def build_relics(self):
-        page = self.page("Relics",
-                         lambda: f"{len(self.relics)} relic{'' if len(self.relics) == 1 else 's'}, best first: on SELECT RELIC the bot takes the "
-                                 "highest one offered.",
-                         "Names are matched against the card title (typos tolerated). If no listed relic is "
-                         "offered, the bot takes the middle card. You can add any name, also ones not "
-                         "suggested.")
+        page = self.page("Relics")
         add = tk.Frame(page, bg=T.SURFACE)
         add.pack(side="bottom", fill="x", pady=(T.px(10), 0))
         row = tk.Frame(add, bg=T.SURFACE)
@@ -629,13 +598,7 @@ class SettingsWindow:
 
     # ------------------------------------------------------------ shop
     def build_shop(self):
-        def summary():
-            on = [MENUS[r["menu"]] for r in self.shop if r["enabled"]]
-            return ("Spends Ore in: " + " → ".join(on)) if on else "Every menu is off: the bot buys nothing."
-        page = self.page("Shop", summary,
-                         "The Tune-up shop is visited top to bottom (Daily never). A menu's switch turns it off. "
-                         "Click a tab to skip it (✕) or buy there again (✓). Drag a tab, or press ◀, to buy "
-                         "there earlier. \"Every item maxed\" only counts what's switched on.")
+        page = self.page("Shop")
         self.shop_box = tk.Frame(page, bg=T.SURFACE)
         self.shop_box.pack(fill="x")
         self.shop_draw()
@@ -748,15 +711,7 @@ class SettingsWindow:
 
     # ------------------------------------------------------------ support
     def build_support(self):
-        def summary():
-            if not self.borrow:
-                return "Borrowing is off: after a boss the bot always presses Leave."
-            return f"{len(self.units)} support unit{'' if len(self.units) == 1 else 's'}, best first." if self.units else \
-                "No support units listed: after a boss the bot presses Leave."
-        page = self.page("Support", summary,
-                         "After a boss, the bot picks the unit's type on \"Select type\", its attribute on "
-                         "\"Select attribute\", then joins it by name (the card title) from the first 4 "
-                         "helpers. No match: Leave. Owner is optional: empty accepts any owner.")
+        page = self.page("Support")
         self.borrow_toggle = ui.Toggle(page, "Borrow a support unit after boss battles", on=self.borrow,
                                        command=self.borrow_flip, outer=T.SURFACE, font="button")
         self.borrow_toggle.pack(anchor="w", pady=(0, T.px(8)))
@@ -764,7 +719,7 @@ class SettingsWindow:
         form.pack(side="bottom", fill="x", pady=(T.px(10), 0))
         self.form_title = tk.Label(form, font=self.f_btn, bg=T.SURFACE, fg=T.PINK_SOFT, anchor="w")
         self.form_title.grid(row=0, column=0, columnspan=3, sticky="w", pady=(0, T.px(4)))
-        self.u_name = ui.Field(form, "Card title, as in the helper list", width=30, outer=T.SURFACE)
+        self.u_name = ui.Field(form, "Card title", width=30, outer=T.SURFACE)
         self.u_owner = ui.Field(form, "Any owner", width=18, outer=T.SURFACE)
         self.u_name.entry.bind("<Return>", lambda _: self.unit_submit())
         self.u_owner.entry.bind("<Return>", lambda _: self.unit_submit())
@@ -886,11 +841,7 @@ class SettingsWindow:
 
     # ------------------------------------------------------------ floor step
     def build_step(self):
-        page = self.page("Floor step",
-                         lambda: f"Raises the Start Area by {self.var(self.step) or '?'} floors once the shop "
-                                 "is maxed.",
-                         "Once every Tune-up item that's switched on is maxed, the bot raises the Start Area on "
-                         "the Maze Dive screen by this much (one arrow press per floor). 1 to 200.")
+        page = self.page("Floor step")
         row = tk.Frame(page, bg=T.SURFACE)
         row.pack(anchor="w")
         tk.Label(row, text="Raise by", font=self.f_body, bg=T.SURFACE, fg=T.TEXT).pack(side="left")
@@ -900,15 +851,7 @@ class SettingsWindow:
 
     # ------------------------------------------------------------ exit early
     def build_exit(self):
-        def summary():
-            if not self.exit_on:
-                return "Never exits a run early."
-            n = self.var(self.deaths)
-            return f"Ends the run early after {n} ally {'death' if n == 1 else 'deaths'}."
-        page = self.page("Exit early", summary,
-                         "On Select Route, the bot ends the run early (Suspend, then End Dive) once this many "
-                         "allies have died in it, counted from the most characters seen in the run (a support "
-                         "unit joining doesn't count as a revival). Off: it never exits early.")
+        page = self.page("Exit early")
         self.exit_toggle = ui.Toggle(page, "Exit a run early when allies die", on=self.exit_on,
                                      command=self.exit_flip, outer=T.SURFACE, font="button")
         self.exit_toggle.pack(anchor="w", pady=(0, T.px(10)))
@@ -938,10 +881,7 @@ class SettingsWindow:
     # ------------------------------------------------------------ stop key
     def build_stop_key(self):
         from .keys import ALLOWED_TEXT, label
-        page = self.page("Stop key", lambda: f"{label(self.stop_key)} stops the bot.",
-                         "Press it while the game is the active window, or while this R.A.M.I. window is. It "
-                         "works like the Stop button (the bot finishes its current step). "
-                         f"Allowed: {ALLOWED_TEXT}.")
+        page = self.page("Stop key")
         row = tk.Frame(page, bg=T.SURFACE)
         row.pack(anchor="w")
         tk.Label(row, text="Stop key", font=self.f_body, bg=T.SURFACE, fg=T.TEXT).pack(side="left")
@@ -998,32 +938,15 @@ class SettingsWindow:
 
     # ------------------------------------------------------------ logs
     def build_logs(self):
-        page = self.page("Logs", lambda: f"Keeps the newest {self.var(self.keep) or '?'} session logs.",
-                         "Every Start writes its own log file in logs/ (dry runs end in _dry). When there are "
-                         "more than this many, the oldest are deleted at the next Start. Other files in logs/ "
-                         "(like the old bot.log) are never touched.")
+        page = self.page("Logs")
         row = tk.Frame(page, bg=T.SURFACE)
         row.pack(anchor="w")
         tk.Label(row, text="Keep", font=self.f_body, bg=T.SURFACE, fg=T.TEXT).pack(side="left")
         spinbox(row, self.keep, 1, 1000, width=5).pack(side="left", padx=T.px(10), ipady=2)
         tk.Label(row, text="session logs", font=self.f_body, bg=T.SURFACE, fg=T.TEXT).pack(side="left")
-        self.logs_info = tk.Label(page, font=self.f_small, bg=T.SURFACE, fg=T.MUTED, anchor="w", justify="left")
-        self.logs_info.pack(anchor="w", pady=(T.px(12), T.px(8)))
         small_button(page, "Open logs folder ↗", self.open_logs,
-                     tooltip=str(LOG_DIR)).pack(anchor="w")
-        self.logs_draw()
+                     tooltip=str(LOG_DIR)).pack(anchor="w", pady=(T.px(12), 0))
         return page
-
-    def logs_draw(self):
-        files = sessions.session_files()
-        if not files:
-            self.logs_info.config(text="No session logs yet.")
-            return
-        size = sum(p.stat().st_size for p in files)
-        size = f"{size / 1e6:.1f} MB" if size >= 1e6 else f"{max(1, round(size / 1e3))} KB"
-        oldest = files[-1].name[:10]
-        n = len(files)
-        self.logs_info.config(text=f"Now: {n} session log{'' if n == 1 else 's'}, {size}, the oldest from {oldest}.")
 
     def open_logs(self):
         from .logview import open_path
