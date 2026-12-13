@@ -18,6 +18,8 @@ from pathlib import Path
 import yaml
 
 from . import gui as g
+from . import theme as T
+from . import ui
 
 from .paths import CONFIG_DIR as CONFIG  # noqa: E402
 MENUS = {"type_gear": "Type Gear", "artifacts": "Artifacts", "mining": "Mining"}
@@ -152,13 +154,13 @@ class Chip(tk.Label):
     """A small toggle/choice pill."""
 
     def __init__(self, parent, text, on_click, font):
-        super().__init__(parent, text=text, font=font, padx=10, pady=3, cursor="hand2",
+        super().__init__(parent, text=text, font=font, padx=T.px(10), pady=T.px(3), cursor="hand2",
                          highlightthickness=1)
         self.bind("<Button-1>", lambda _: on_click())
 
     def show(self, on):
-        self.config(bg=g.ACCENT if on else g.SURFACE_HI, fg="#ffffff" if on else g.MUTED,
-                    highlightbackground=g.ACCENT if on else g.BORDER)
+        self.config(bg=T.PINK if on else T.SURFACE_HI, fg=T.ON_PINK if on else T.MUTED,
+                    highlightbackground=T.PINK if on else T.BORDER_HI)
 
 
 class Choice(tk.Frame):
@@ -181,15 +183,14 @@ class Choice(tk.Frame):
 
 
 def small_button(parent, text, command, font):
-    b = g.FlatButton(parent, text, command, g.SURFACE_HI, g.TEXT, g.BORDER, font=font)
-    b.config(padx=10, pady=3)
-    return b
+    return ui.PillButton(parent, text, command, kind="quiet", outer=parent.cget("bg"), font="small",
+                         padx=12, pady=4)
 
 
 def listbox(parent, font):
     frame = tk.Frame(parent, bg=g.SURFACE, highlightthickness=1, highlightbackground=g.BORDER)
-    lb = tk.Listbox(frame, font=font, bg=g.SURFACE, fg=g.TEXT, selectbackground=g.ACCENT,
-                    selectforeground="#ffffff", relief="flat", borderwidth=0, highlightthickness=0,
+    lb = tk.Listbox(frame, font=font, bg=g.SURFACE, fg=g.TEXT, selectbackground=T.SELECT,
+                    selectforeground=T.TEXT, relief="flat", borderwidth=0, highlightthickness=0,
                     activestyle="none", exportselection=False)
     sb = tk.Scrollbar(frame, command=lb.yview, bg=g.SURFACE_HI, troughcolor=g.SURFACE,
                       activebackground=g.BORDER, relief="flat", borderwidth=0, width=10)
@@ -202,7 +203,7 @@ def listbox(parent, font):
 def entry(parent, font, width=28):
     return tk.Entry(parent, font=font, width=width, bg=g.SURFACE_HI, fg=g.TEXT,
                     insertbackground=g.TEXT, relief="flat", highlightthickness=1,
-                    highlightbackground=g.BORDER, highlightcolor=g.ACCENT)
+                    highlightbackground=g.BORDER, highlightcolor=T.PINK)
 
 
 def move(items, i, d):
@@ -221,9 +222,8 @@ class SettingsWindow:
         self.top.title("R.A.M.I. · Settings")
         self.top.geometry("700x620")
         self.top.minsize(600, 560)
-        sans = g.pick_font(self.top, "Noto Sans", "Cantarell", "DejaVu Sans", "Segoe UI")
-        self.f_body, self.f_small = (sans, 10), (sans, 9)
-        self.f_btn, self.f_head = (sans, 10, "bold"), (sans, 13, "bold")
+        self.f_body, self.f_small = T.font("body"), T.font("hint")
+        self.f_btn, self.f_head = T.font("button"), T.font("head")
 
         self.relics = read_relics()
         self.shop = read_shop()
@@ -247,15 +247,15 @@ class SettingsWindow:
 
         bar = tk.Frame(self.top, bg=g.BG)
         bar.pack(side="bottom", fill="x", padx=20, pady=14)
-        g.FlatButton(bar, "Save", self.save, g.ACCENT, "#ffffff", g.ACCENT_HI, font=self.f_btn).pack(side="left")
-        g.FlatButton(bar, "Close", self.top.destroy, g.BG, g.MUTED, g.SURFACE_HI, outline=g.BORDER,
-                     font=self.f_btn).pack(side="left", padx=(10, 0))
+        ui.PillButton(bar, "Save", self.save, kind="primary", outer=T.BG).pack(side="left")
+        ui.PillButton(bar, "Close", self.top.destroy, kind="quiet", outer=T.BG).pack(side="left", padx=(T.px(10), 0))
         self.status = tk.Label(bar, text="", font=self.f_small, bg=g.BG, fg=g.MUTED, anchor="w",
                                justify="left", wraplength=420)
         self.status.pack(side="left", padx=14, fill="x", expand=True)
 
-        self.body = tk.Frame(self.top, bg=g.SURFACE, highlightthickness=1, highlightbackground=g.BORDER)
-        self.body.pack(fill="both", expand=True, padx=20)
+        self.card = ui.Card(self.top, pad=2)
+        self.card.pack(fill="both", expand=True, padx=T.px(T.PAD - T.GLOW_SIZE))
+        self.body = self.card.body
         self.pages["Relics"] = self.build_relics()
         self.pages["Shop"] = self.build_shop()
         self.pages["Support"] = self.build_support()

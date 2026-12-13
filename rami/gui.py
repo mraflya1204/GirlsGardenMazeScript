@@ -14,59 +14,39 @@ import threading
 import time
 import tkinter as tk
 from pathlib import Path
-from tkinter import font as tkfont
 from tkinter import ttk
 
+from . import theme as T
+from . import ui
 from . import updater
-from .paths import APP_DIR as ROOT, ASSET_DIR, CONFIG_DIR, FROZEN, STOP_FILE, UNKNOWN_DIR  # noqa: E402
+from . import wording
+from .logview import LogView
+from . import sessions  # noqa: E402
+from .paths import APP_DIR as ROOT, ASSET_DIR, CONFIG_DIR, FROZEN, LOG_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
 from .version import VERSION
 STOP_GRACE = 15        # seconds to wait for a clean stop before killing the bot
-MAX_LINES = 5000       # older log lines are dropped from the window (logs/bot.log keeps all)
+ASKED = wording.ASKED   # stops you asked for: not errors
+ACTIVITY_ROWS = 3       # lines in "Latest activity"
 
 
-# Midnight blue palette
-BG = "#0a1120"
-SURFACE = "#101b30"
-SURFACE_HI = "#16243f"
-BORDER = "#1e2c4a"
-TEXT = "#e4eaf6"
-MUTED = "#7d8bab"
-FAINT = "#4a5878"
-ACCENT = "#4f8cff"
-ACCENT_HI = "#6c9fff"
-GREEN = "#3ecf8e"
-RED = "#ff5c7a"
-AMBER = "#f5b84a"
+# Colours, fonts and shapes: rami/theme.py; the drawn widgets: rami/ui.py.
+# (The names below are kept for settings_window.py until it is reworked.)
+BG, SURFACE, SURFACE_HI, BORDER = T.BG, T.SURFACE, T.SURFACE_HI, T.BORDER_HI
+TEXT, MUTED, FAINT = T.TEXT, T.MUTED, T.FAINT
+ACCENT, ACCENT_HI, GREEN, RED, AMBER = T.PINK, T.PINK_HI, T.MINT, T.CORAL, T.PEACH
 
 
 def pick_font(root, *families):
-    available = set(tkfont.families(root))
-    return next((f for f in families if f in available), "TkDefaultFont")
+    """Old helper (settings_window.py): the body font of the theme."""
+    return T.font("body").cget("family")
 
 
-class FlatButton(tk.Label):
-    """A flat, colour-filled (or outlined) button with hover and disabled states."""
+class FlatButton(ui.PillButton):
+    """Old signature (settings_window.py): fill == ACCENT means the primary button."""
 
     def __init__(self, parent, text, command, fill, fg, hover, outline=None, font=None):
-        super().__init__(parent, text=text, bg=fill, fg=fg, font=font, padx=18, pady=7,
-                         cursor="hand2", highlightthickness=1,
-                         highlightbackground=outline or fill, highlightcolor=outline or fill)
-        self.command, self.fill, self.fg, self.hover = command, fill, fg, hover
-        self.outline = outline or fill
-        self.enabled = True
-        self.bind("<Enter>", lambda _: self.enabled and self.config(bg=self.hover))
-        self.bind("<Leave>", lambda _: self.config(bg=self.fill if self.enabled else self.dim_fill()))
-        self.bind("<Button-1>", lambda _: self.enabled and self.command())
-
-    def dim_fill(self):
-        return BG if self.fill == BG else SURFACE_HI
-
-    def set_enabled(self, on):
-        self.enabled = on
-        self.config(fg=self.fg if on else FAINT, cursor="hand2" if on else "arrow",
-                    bg=self.fill if on else self.dim_fill(),
-                    highlightbackground=self.outline if on else BORDER,
-                    highlightcolor=self.outline if on else BORDER)
+        super().__init__(parent, text, command, kind="primary" if fill == ACCENT else "quiet",
+                         outer=parent.cget("bg"))
 
 
 class App:
@@ -78,110 +58,175 @@ class App:
         self.stop_asked_at = None
         self.ore_total = 0
         self.release = None  # a newer release, once found
+        self.session_path = None  # the running session's log file (from its header line)
+        self.footer_seen = False
+        self.alltime_base, self.alltime_running = None, False
+        self.session_start = None
         self.updating = False
 
-        sans = pick_font(root, "Noto Sans", "Cantarell", "DejaVu Sans", "Segoe UI")
-        mono = pick_font(root, "Noto Sans Mono", "DejaVu Sans Mono", "Cascadia Mono", "Consolas")
-        f_title = (sans, 15, "bold")
-        f_small = (sans, 8, "bold")
-        f_body = (sans, 10)
-        f_value = (sans, 16, "bold")
-        f_btn = (sans, 10, "bold")
+        if not T.fonts:  # main() does this; other callers may not have
+            T.init(root)
+        f_body, f_hint, f_small = T.font("body"), T.font("hint"), T.font("small")
+        p = T.px
 
         root.title("R.A.M.I. · Maze Dive")
-        root.geometry("780x520")
-        root.minsize(560, 360)
-        root.configure(bg=BG)
+        root.geometry(f"{p(800)}x{p(590)}")
+        root.minsize(p(580), p(400))
+        root.configure(bg=T.BG)
         root.protocol("WM_DELETE_WINDOW", self.on_close)
 
-        # Header: title + status pill
-        header = tk.Frame(root, bg=BG)
-        header.pack(fill="x", padx=20, pady=(18, 12))
-        try:  # window / taskbar icon (also used by the Settings window) and the header logo
-            self.icon = tk.PhotoImage(file=str(ASSET_DIR / "logo.png"))
+        # Header: mascot, title, subtitle, version, status pill
+        header = tk.Frame(root, bg=T.BG)
+        header.pack(fill="x", padx=p(T.PAD), pady=(p(14), p(6)))
+        self.icon = self.logo = None
+        try:  # window / taskbar icon (also used by the Settings window) and the header mascot
+            from PIL import Image, ImageTk
+            img = Image.open(ASSET_DIR / "logo.png")
+            self.icon = ImageTk.PhotoImage(img)
             root.iconphoto(True, self.icon)
-            self.logo = tk.PhotoImage(file=str(ASSET_DIR / "logo_small.png"))
-            tk.Label(header, image=self.logo, bg=BG).pack(side="left", padx=(0, 8))
-        except tk.TclError:
+            self.logo = ImageTk.PhotoImage(img.resize((p(60), p(60)), Image.LANCZOS))
+            tk.Label(header, image=self.logo, bg=T.BG).pack(side="left", padx=(0, p(10)))
+        except Exception:
             pass
-        tk.Label(header, text="R.A.M.I.", font=f_title, bg=BG, fg=TEXT).pack(side="left")
-        tk.Label(header, text="  Routine Automation & Maze Intelligence", font=f_body, bg=BG, fg=MUTED).pack(
-            side="left", pady=(4, 0))
-        tk.Label(header, text="  " + VERSION, font=f_small, bg=BG, fg=FAINT).pack(side="left", pady=(6, 0))
-        self.pill = tk.Label(header, text="●  Stopped", font=f_btn, bg=SURFACE_HI, fg=MUTED,
-                             padx=12, pady=4)
+        titles = tk.Frame(header, bg=T.BG)
+        titles.pack(side="left")
+        row = tk.Frame(titles, bg=T.BG)
+        row.pack(anchor="w")
+        title = tk.Label(row, text="R.A.M.I.", font=T.font("title"), bg=T.BG, fg=T.PINK_SOFT)
+        title.pack(side="left")
+        ui.Tooltip(title, "R.A.M.I. — Routine Automation & Maze Intelligence\n"
+                          "A Maze Dive helper for Muv-Luv Girls Garden X")
+        tk.Label(row, text=VERSION, font=f_small, bg=T.BG, fg=T.FAINT).pack(side="left", padx=(p(8), 0),
+                                                                          pady=(p(8), 0))
+        tk.Label(titles, text="Routine Automation & Maze Intelligence", font=f_hint, bg=T.BG,
+                 fg=T.MUTED).pack(anchor="w")
+        self.pill = ui.Badge(header, outer=T.BG)
         self.pill.pack(side="right")
         # "Update to vX" appears here once a newer release is found (Windows exe only)
-        self.update_lbl = tk.Label(header, font=f_btn, bg=BG, fg=AMBER, cursor="hand2", padx=12)
+        self.update_lbl = tk.Label(header, font=T.font("button"), bg=T.BG, fg=T.PEACH, cursor="hand2",
+                                   padx=p(12))
         self.update_lbl.bind("<Button-1>", lambda _: self.update_clicked())
 
-        # Stat cards
-        cards = tk.Frame(root, bg=BG)
-        cards.pack(fill="x", padx=20)
-        self.screen, self.runs, self.ore = tk.StringVar(value="–"), tk.StringVar(value="0"), tk.StringVar(value="0")
-        for i, (label, var) in enumerate((("SCREEN", self.screen), ("RUNS", self.runs),
-                                          ("ORE EARNED", self.ore))):
-            card = tk.Frame(cards, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER)
-            card.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 10, 0))
-            cards.columnconfigure(i, weight=2 if i == 0 else 1, uniform="cards")
-            tk.Label(card, text=label, font=f_small, bg=SURFACE, fg=MUTED).pack(anchor="w", padx=14, pady=(10, 0))
-            tk.Label(card, textvariable=var, font=f_value, bg=SURFACE, fg=TEXT).pack(anchor="w", padx=14, pady=(0, 10))
-
-        # Stop reason (shown only when the bot stopped for a reason)
-        self.reason = tk.StringVar(value="")
-        self.reason_lbl = tk.Label(root, textvariable=self.reason, font=f_body, bg=BG, fg=RED,
-                                   anchor="w", justify="left", wraplength=740)
-
-        # Controls (packed before the log so they always keep their space)
-        bar = tk.Frame(root, bg=BG)
-        bar.pack(side="bottom", fill="x", padx=20, pady=14)
-        self.start_btn = FlatButton(bar, "▶  Start", self.start, ACCENT, "#ffffff", ACCENT_HI, font=f_btn)
+        # Controls (packed first, at the bottom: visible on both tabs and always keep their space)
+        bar = tk.Frame(root, bg=T.BG)
+        bar.pack(side="bottom", fill="x", padx=p(T.PAD), pady=(p(6), p(14)))
+        self.start_btn = ui.PillButton(bar, "▶  Start", self.start, kind="primary", outer=T.BG,
+                                       tooltip="Start the bot (it plays from any Maze Dive screen)")
         self.start_btn.pack(side="left")
-        self.stop_btn = FlatButton(bar, "■  Stop", self.stop, BG, RED, SURFACE_HI, outline=RED, font=f_btn)
-        self.stop_btn.pack(side="left", padx=(10, 0))
-        self.stop_btn.set_enabled(False)
+        self.stop_btn = ui.PillButton(bar, "■  Stop", self.stop, kind="danger", outer=T.BG,
+                                      tooltip="Stop after the current step (same as the stop key)")
+        self.stop_btn.pack(side="left", padx=(p(10), 0))
+        self.stop_btn.set_enabled(False, "Not running")
         self.dry = tk.BooleanVar(value=False)
-        self.dry_lbl = tk.Label(bar, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=14)
-        self.dry_lbl.pack(side="left", padx=(8, 0))
+        self.dry_lbl = tk.Label(bar, font=f_body, bg=T.BG, fg=T.MUTED, cursor="hand2", padx=p(14))
+        self.dry_lbl.pack(side="left", padx=(p(8), 0))
         self.dry_lbl.bind("<Button-1>", lambda _: self.toggle_dry())
         self.dry.trace_add("write", lambda *_: self.draw_dry())
         self.draw_dry()
         # Control: how the bot presses. Saved in settings.yaml; used from the next Start.
-        self.mode_lbl = tk.Label(bar, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)
+        self.mode_lbl = tk.Label(bar, font=f_body, bg=T.BG, fg=T.MUTED, cursor="hand2", padx=p(6))
         self.mode_lbl.pack(side="left")
         self.mode_lbl.bind("<Button-1>", lambda _: self.toggle_mode())
         self.mode = "cursor" if str(self.setting("input_mode", "automatic")).lower() == "cursor" else "automatic"
         self.draw_mode()
         for text, action in (("Screenshots ↗", self.open_unknown), ("Settings", self.open_settings)):
-            link = tk.Label(bar, text=text, font=f_body, bg=BG, fg=MUTED, cursor="hand2", padx=6)
+            link = tk.Label(bar, text=text, font=f_body, bg=T.BG, fg=T.MUTED, cursor="hand2", padx=p(6))
             link.pack(side="right")
             link.bind("<Button-1>", lambda _, a=action: a())
-            link.bind("<Enter>", lambda _, l=link: l.config(fg=TEXT))
-            link.bind("<Leave>", lambda _, l=link: l.config(fg=MUTED))
+            link.bind("<Enter>", lambda _, l=link: l.config(fg=T.PINK_SOFT))
+            link.bind("<Leave>", lambda _, l=link: l.config(fg=T.MUTED))
         self.settings_win = None
 
-        # Log panel
-        self.log_frame = tk.Frame(root, bg=SURFACE, highlightthickness=1, highlightbackground=BORDER)
-        self.log_frame.pack(fill="both", expand=True, padx=20, pady=(12, 0))
         style = ttk.Style(root)
         style.theme_use("clam")
-        style.configure("Dark.Vertical.TScrollbar", background=SURFACE_HI, troughcolor=SURFACE,
-                        bordercolor=SURFACE, arrowcolor=MUTED, lightcolor=SURFACE_HI, darkcolor=SURFACE_HI,
-                        gripcount=0, arrowsize=10)
-        style.map("Dark.Vertical.TScrollbar", background=[("active", BORDER)])
-        scroll = ttk.Scrollbar(self.log_frame, style="Dark.Vertical.TScrollbar")
-        scroll.pack(side="right", fill="y")
-        self.log = tk.Text(self.log_frame, wrap="word", font=(mono, 9), bg=SURFACE, fg=TEXT,
-                           insertbackground=TEXT, selectbackground=ACCENT, relief="flat",
-                           borderwidth=0, highlightthickness=0, padx=14, pady=10, state="disabled",
-                           yscrollcommand=scroll.set, spacing1=2)
-        self.log.pack(side="left", fill="both", expand=True)
-        scroll.config(command=self.log.yview)
-        self.log.tag_config("time", foreground=FAINT)
-        self.log.tag_config("screen", foreground=ACCENT_HI)
-        self.log.tag_config("stop", foreground=RED)
-        self.log.tag_config("run", foreground=GREEN)
-        self.log.tag_config("gui", foreground=MUTED)
+        style.configure("Rami.Vertical.TScrollbar", background=T.SURFACE_HI, troughcolor=T.SURFACE_LO,
+                        bordercolor=T.SURFACE_LO, arrowcolor=T.MUTED, lightcolor=T.SURFACE_HI,
+                        darkcolor=T.SURFACE_HI, gripcount=0, arrowsize=p(10))
+        style.map("Rami.Vertical.TScrollbar", background=[("active", T.BORDER_HI)])
+
+        # Tabs: Dive (the dashboard) and Log
+        tabs = tk.Frame(root, bg=T.BG)
+        tabs.pack(fill="x", padx=p(T.PAD), pady=(p(2), p(4)))
+        self.tab_btns = {}
+        for i, name in enumerate(("Dive", "Log")):
+            b = ui.PillButton(tabs, ("✦  " if name == "Dive" else "☰  ") + name, lambda n=name: self.show_tab(n),
+                              kind="ghost", outer=T.BG, padx=16, pady=5,
+                              tooltip=f"{name} (Ctrl+{i + 1})")
+            b.pack(side="left", padx=(0 if i == 0 else p(6), 0))
+            self.tab_btns[name] = b
+        self.alerts = 0
+        self.alert_badge = ui.Badge(tabs, outer=T.BG, font="small", padx=8, pady=2)
+        ui.Tooltip(self.alert_badge, "Warnings or stops since you last looked at the Log")
+        self.alert_badge.bind("<Button-1>", lambda _: self.show_tab("Log"))
+        self.pages = {"Dive": tk.Frame(root, bg=T.BG), "Log": tk.Frame(root, bg=T.BG)}
+
+        # Dive tab: stat cards, stop reason, latest activity
+        dive = self.pages["Dive"]
+        cards = tk.Frame(dive, bg=T.BG)
+        cards.pack(fill="x", padx=p(T.PAD - T.GLOW_SIZE))
+        self.screen, self.runs, self.ore = tk.StringVar(value="–"), tk.StringVar(value="0"), tk.StringVar(value="0")
+        self.value_labels, self.captions = {}, {}
+        for i, (label, var, caption) in enumerate((("SCREEN", self.screen, "where the game is now"),
+                                                   ("RUNS", self.runs, "this session"),
+                                                   ("ORE EARNED", self.ore, "this session"))):
+            card = ui.Card(cards, pad=12)
+            card.grid(row=0, column=i, sticky="nsew")
+            cards.columnconfigure(i, weight=2 if i == 0 else 1, uniform="cards")
+            top = tk.Frame(card.body, bg=T.SURFACE)
+            top.pack(fill="x")
+            tk.Label(top, text=label, font=f_small, bg=T.SURFACE, fg=T.MUTED).pack(side="left")
+            if i:  # a small sparkle on the counters
+                tk.Label(top, text="✦", font=f_small, bg=T.SURFACE, fg=T.PINK_SOFT).pack(side="right")
+            value = tk.Label(card.body, textvariable=var, font=T.font("value"), bg=T.SURFACE, fg=T.TEXT,
+                             anchor="w")
+            value.pack(fill="x")
+            cap = tk.Label(card.body, text=caption, font=f_hint, bg=T.SURFACE, fg=T.FAINT, anchor="w")
+            cap.pack(fill="x")
+            self.value_labels[label], self.captions[label] = value, cap
+
+        # Stop reason (shown only when the bot stopped for a reason)
+        self.reason = tk.StringVar(value="")
+        self.reason_lbl = tk.Label(dive, textvariable=self.reason, font=f_body, bg=T.BG, fg=T.CORAL,
+                                   anchor="w", justify="left", wraplength=p(740))
+
+        # Latest activity: the last few things the bot did, in plain words
+        self.activity_card = ui.Card(dive, pad=12)
+        self.activity_card.pack(fill="x", padx=p(T.PAD - T.GLOW_SIZE))
+        act = self.activity_card.body
+        head = tk.Frame(act, bg=T.SURFACE)
+        head.pack(fill="x", pady=(0, p(4)))
+        tk.Label(head, text="LATEST ACTIVITY", font=f_small, bg=T.SURFACE, fg=T.MUTED).pack(side="left")
+        more = tk.Label(head, text="Full log →", font=f_hint, bg=T.SURFACE, fg=T.MUTED, cursor="hand2")
+        more.pack(side="right")
+        more.bind("<Button-1>", lambda _: self.show_tab("Log"))
+        more.bind("<Enter>", lambda _: more.config(fg=T.PINK_SOFT))
+        more.bind("<Leave>", lambda _: more.config(fg=T.MUTED))
+        self.activity = []          # (time, kind, text), newest last
+        self.activity_rows = []
+        for i in range(ACTIVITY_ROWS):
+            row = tk.Frame(act, bg=T.SURFACE)
+            row.pack(fill="x", pady=p(1))
+            tm = tk.Label(row, font=f_hint, bg=T.SURFACE, fg=T.FAINT, width=8, anchor="w")
+            tm.pack(side="left")
+            ic = tk.Label(row, font=f_body, bg=T.SURFACE, width=2)
+            ic.pack(side="left")
+            tx = tk.Label(row, font=f_body, bg=T.SURFACE, fg=T.TEXT, anchor="w", justify="left")
+            tx.pack(side="left", fill="x", expand=True)
+            self.activity_rows.append((tm, ic, tx))
+        self.draw_activity()
+
+        # Log tab
+        self.logview = LogView(self.pages["Log"], on_alert=self.log_alert)
+        self.logview.pack(fill="both", expand=True, padx=p(T.PAD), pady=(p(2), 0))
+
+        self.show_tab("Dive")
+        root.bind("<Control-Key-1>", lambda _: self.show_tab("Dive"))
+        root.bind("<Control-Key-2>", lambda _: self.show_tab("Log"))
+        root.bind("<Control-f>", lambda _: (self.show_tab("Log"), self.logview.focus_search()))
+        self.set_state("Stopped", T.MUTED)
+        self.draw_alltime()
+        ui.Tooltip(self.captions["ORE EARNED"], "All-time: the Ore of every session still kept in logs/ "
+                                                 "(the newest 50; see log_keep in settings.yaml)")
 
         self.root.after(100, self.pump)
         self.stop_binds = []
@@ -200,7 +245,14 @@ class App:
         names = [key, key.upper()] if len(key) == 1 and key.isalpha() else [key]
         self.stop_binds = [f"<KeyPress-{n}>" for n in names]
         for seq in self.stop_binds:
-            self.root.bind(seq, lambda _: self.stop())
+            self.root.bind(seq, self.stop_key_pressed)
+
+    def stop_key_pressed(self, event):
+        # Not while typing in the search box or moving around in the log (End / Home / …):
+        # the Stop button and the stop key in the game always work.
+        if isinstance(event.widget, (tk.Entry, tk.Text)):
+            return
+        self.stop()
 
     # ------------------------------------------------------------------ updates
     def setting(self, key, default):
@@ -279,7 +331,7 @@ class App:
 
     def draw_dry(self):
         on = self.dry.get()
-        self.dry_lbl.config(text=("◉" if on else "○") + "  Dry run", fg=AMBER if on else MUTED)
+        self.dry_lbl.config(text=("◉" if on else "○") + "  Dry run", fg=T.PEACH if on else T.MUTED)
 
     def toggle_mode(self):
         if self.proc and self.proc.poll() is None:
@@ -293,18 +345,18 @@ class App:
     def draw_mode(self):
         auto = self.mode == "automatic"
         self.mode_lbl.config(text="Control:  " + ("Automatic" if auto else "Cursor") + "  ⇄",
-                             fg=ACCENT if auto else MUTED)
+                             fg=T.PINK_SOFT if auto else T.MUTED)
 
     def set_state(self, text, colour):
-        self.pill.config(text="●  " + text, fg=colour)
+        self.pill.set("●  " + text, T.mix(colour, T.BG, 0.16), colour, edge=T.mix(colour, T.BG, 0.45))
 
     def set_reason(self, text):
         self.reason.set(text)
         # A stop you asked for isn't an error: grey; anything else: red.
-        asked = any(k in text for k in ("stop requested", "key pressed", "Ctrl+C"))
-        self.reason_lbl.config(fg=MUTED if asked else RED)
+        asked = any(k in text for k in ASKED)
+        self.reason_lbl.config(fg=T.MUTED if asked else T.CORAL)
         if text:
-            self.reason_lbl.pack(fill="x", padx=20, pady=(10, 0), before=self.log_frame)
+            self.reason_lbl.pack(fill="x", padx=T.px(T.PAD), pady=(T.px(2), T.px(4)), before=self.activity_card)
         else:
             self.reason_lbl.pack_forget()
 
@@ -328,14 +380,22 @@ class App:
         threading.Thread(target=self.read_output, args=(self.proc,), daemon=True).start()
         self.stop_asked_at = None
         self.ore_total = 0
-        self.runs.set("0"); self.ore.set("0"); self.screen.set("–"); self.set_reason("")
+        self.session_path = self.session_start = None
+        self.runs.set("0"); self.ore.set("0"); self.screen.set(wording.screen_name("unknown")); self.set_reason("")
+        self.footer_seen = False
+        self.logview.new_session()
+        self.activity = []
+        self.draw_activity()
+        self.alerts, self.alert_error = 0, False
+        self.alert_badge.pack_forget()
+        self.alltime_base, self.alltime_running = sessions.all_time_ore(), True
+        self.draw_alltime()
         if self.dry.get():
-            self.set_state("Dry run", AMBER)
+            self.set_state("Dry run", T.PEACH)
         else:
-            self.set_state("Running", GREEN)
-        self.start_btn.set_enabled(False)
+            self.set_state("Running", T.MINT)
+        self.start_btn.set_enabled(False, "Already running")
         self.stop_btn.set_enabled(True)
-        self.add(f"--- started{' (dry run)' if self.dry.get() else ''} ---", "gui")
 
     def read_output(self, proc):
         for line in proc.stdout:
@@ -343,13 +403,13 @@ class App:
         proc.wait()
         self.lines.put(None)  # finished
 
-    def stop(self):
+    def stop(self, why=""):
         if not (self.proc and self.proc.poll() is None):
             return
-        STOP_FILE.touch()  # the bot checks for this file and stops cleanly
+        STOP_FILE.write_text(why, encoding="utf-8")  # the bot checks for it, stops cleanly, logs why
         self.stop_asked_at = time.time()
-        self.set_state("Stopping…", AMBER)
-        self.stop_btn.set_enabled(False)
+        self.set_state("Stopping…", T.PEACH)
+        self.stop_btn.set_enabled(False, "Stopping — the bot finishes its current step first")
         self.add("--- stop requested ---", "gui")
 
     def open_unknown(self):
@@ -369,12 +429,13 @@ class App:
 
     def on_close(self):
         if self.proc and self.proc.poll() is None:
-            self.stop()
+            self.stop("app closed")
             deadline = time.time() + STOP_GRACE
             while self.proc.poll() is None and time.time() < deadline:
                 time.sleep(0.2)
             if self.proc.poll() is None:
                 self.proc.kill()
+                self.finish_session("killed", f"app closed (the bot didn't stop within {STOP_GRACE} s and was ended)")
         self.root.destroy()
 
     # ------------------------------------------------------------------ display
@@ -397,50 +458,115 @@ class App:
                 and time.time() - self.stop_asked_at > STOP_GRACE):
             self.add(f"--- no clean stop after {STOP_GRACE}s: killing the bot ---", "stop")
             self.proc.kill()
+            self.finish_session("killed", f"stop requested (the bot didn't stop within {STOP_GRACE} s and was ended)")
             self.stop_asked_at = None
         self.root.after(100, self.pump)
 
+    def finish_session(self, code, reason):
+        """The bot was killed, so it couldn't write its session footer: write it here."""
+        if self.session_path:
+            sessions.finish(self.session_path, self.session_start, int(self.runs.get() or 0),
+                            self.ore_total, code, reason)
+
     def show(self, line):
-        tag = None
+        """One line of the bot's output: update the cards, the activity and the Log tab."""
+        m = sessions.START.search(line)
+        if m:  # this session's log file, from its header
+            f = re.search(r" · file (\S+) ===", line)
+            self.session_path = LOG_DIR / f.group(1) if f else None
+            self.session_start = sessions.datetime.strptime(m.group(1), sessions.STAMP)
+            self.logview.set_live_path(self.session_path)
+        if sessions.END.search(line):
+            self.footer_seen = True
         m = re.search(r"screen: (\S+)", line)
         if m:
-            self.screen.set(m.group(1)); tag = "screen"
+            self.screen.set(wording.screen_name(m.group(1)))
         m = re.search(r"=== run (\d+) finished — Tatsumiya Ore final total: (\d+)", line)
         if m:
             self.runs.set(m.group(1))
-            self.ore_total += int(m.group(2)); self.ore.set(str(self.ore_total)); tag = "run"
-        if "STOPPED:" in line or "Traceback" in line or "Error" in line:
-            asked = any(k in line for k in ("stop requested", "key pressed", "Ctrl+C"))
-            tag = "gui" if asked else "stop"
-            if "STOPPED:" in line:
-                self.set_reason(line.split("STOPPED:", 1)[1].strip())
-        self.add(line, tag)
+            self.ore_total += int(m.group(2))
+            self.ore.set(f"{self.ore_total:,}")
+            self.draw_alltime()
+            ui.pop(self.value_labels["RUNS"])
+            ui.pop(self.value_labels["ORE EARNED"])
+        if "STOPPED:" in line:
+            self.set_reason(line.split("STOPPED:", 1)[1].strip())
+        self.add(line)
 
     def finished(self):
         code = self.proc.returncode if self.proc else None
-        self.add(f"--- bot exited (code {code}) ---", "gui")
-        self.set_state("Stopped", MUTED)
+        if code or not self.footer_seen:  # a normal end is already in the bot's own last line
+            self.add(f"--- bot exited (code {code}) ---", "stop" if code else None)
+        self.set_state("Stopped", T.MUTED)
         self.screen.set("–")
         self.start_btn.set_enabled(True)
-        self.stop_btn.set_enabled(False)
+        self.stop_btn.set_enabled(False, "Not running")
         self.stop_asked_at = None
+        self.alltime_base = None
+        self.draw_alltime()
 
     def add(self, line, tag=None):
-        at_bottom = self.log.yview()[1] > 0.999
-        self.log.config(state="normal")
-        m = re.match(r"(\d\d:\d\d:\d\d)  (.*)", line)
-        if m:  # dim the timestamp, colour the message
-            self.log.insert("end", m.group(1) + "  ", "time")
-            self.log.insert("end", m.group(2) + "\n", tag or ())
-        else:
-            self.log.insert("end", line + "\n", tag or ())
-        excess = int(self.log.index("end-1c").split(".")[0]) - MAX_LINES
-        if excess > 0:
-            self.log.delete("1.0", f"{excess + 1}.0")
-        self.log.config(state="disabled")
-        if at_bottom:
-            self.log.see("end")
+        """A line for the Log tab (the bot's, or the window's own "--- … ---" notes).
+        tag "stop" marks a note as an error (it counts for the Log tab's badge)."""
+        entry = self.logview.append(line, "error" if tag == "stop" else None)
+        text = wording.activity(entry)
+        if text:
+            self.activity.append((entry.time, entry.kind, text))
+            del self.activity[:-ACTIVITY_ROWS]
+            self.draw_activity()
 
+    # ------------------------------------------------------------------ tabs and activity
+    def show_tab(self, name):
+        for n, page in self.pages.items():
+            if n == name:
+                page.pack(fill="both", expand=True)
+            else:
+                page.pack_forget()
+            self.tab_btns[n].set_kind("selected" if n == name else "ghost")
+        self.tab = name
+        if name == "Log":
+            self.alerts, self.alert_error = 0, False
+            self.alert_badge.pack_forget()
+
+    def log_alert(self, entry):
+        """A warning or error arrived: count it on the Log tab while another tab is shown."""
+        if getattr(self, "tab", "Dive") == "Log":
+            return
+        self.alerts += 1
+        self.alert_error = getattr(self, "alert_error", False) or entry.kind == "error"
+        colour = T.CORAL if self.alert_error else T.PEACH
+        self.alert_badge.set(f"{'■' if self.alert_error else '▲'} {self.alerts}", colour, T.ON_SEMANTIC)
+        self.alert_badge.pack(side="left", padx=(T.px(6), 0))
+
+    def draw_activity(self):
+        from .logview import ICON_COLOURS, COLOURS
+        items = list(reversed(self.activity))  # newest first
+        for i, (tm, ic, tx) in enumerate(self.activity_rows):
+            if i < len(items):
+                time_, kind, text = items[i]
+                fade = T.TEXT if i == 0 else T.MUTED
+                tm.config(text=time_)
+                ic.config(text=wording.KINDS[kind][0] or "·", fg=ICON_COLOURS.get(kind, T.FAINT))
+                tx.config(text=text, fg=COLOURS.get(kind, fade) if i == 0 and kind != "action" else fade)
+            elif i == 0:
+                tm.config(text="")
+                ic.config(text="")
+                tx.config(text="No adventures yet… (｡•́︿•̀｡)  Press Start to begin a dive.", fg=T.MUTED)
+            else:
+                tm.config(text="")
+                ic.config(text="")
+                tx.config(text="")
+
+    def draw_alltime(self):
+        """The Ore card's caption: this session, and all sessions still kept in logs/."""
+        if self.alltime_base is None:
+            running = self.proc and self.proc.poll() is None
+            # while running, this session's file has no footer yet: its Ore is added live
+            self.alltime_base = sessions.all_time_ore()
+            if not running:
+                self.alltime_running = False
+        total = self.alltime_base + (self.ore_total if getattr(self, "alltime_running", False) else 0)
+        self.captions["ORE EARNED"].config(text=f"this session · all-time {total:,}")
 
 def main():
     from .paths import ensure_config, migrate_config
@@ -454,7 +580,9 @@ def main():
             ctypes.windll.shcore.SetProcessDpiAwareness(2)
         except Exception:
             pass
+    T.load_font_files()  # the bundled fonts, for this process only: before tk.Tk()
     root = tk.Tk(className="RAMI")
+    T.init(root)
     app = App(root)
     if migrated:
         app.add(f"--- {migrated} ---", "gui")

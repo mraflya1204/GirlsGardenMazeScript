@@ -1,7 +1,10 @@
-"""Run the bot:  .venv/bin/python -m rami  [--dry-run]"""
+"""Run the bot:  .venv/bin/python -m rami  [--dry-run]
+
+Each run of this is one session with its own log file (rami/sessions.py)."""
 import argparse
 import logging
 import sys
+from datetime import datetime
 
 from .paths import LOG_DIR, ensure_config, migrate_config, setup_tesseract
 
@@ -9,7 +12,9 @@ MIGRATED = migrate_config()  # before ensure_config: old MLGG settings win over 
 ensure_config()
 setup_tesseract()
 
+from . import sessions  # noqa: E402
 from .bot import Bot, load_config  # noqa: E402  (after the config exists)
+from .version import VERSION  # noqa: E402
 
 
 def main():
@@ -22,16 +27,49 @@ def main():
         if stream is not None and hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8", errors="replace")
     LOG_DIR.mkdir(exist_ok=True)
+    start = datetime.now()
+    path = sessions.new_path(start, args.dry_run)
     logging.basicConfig(
         level=logging.INFO,
         format="%(asctime)s  %(message)s",
         datefmt="%H:%M:%S",
-        handlers=[logging.StreamHandler(), logging.FileHandler(LOG_DIR / "bot.log", encoding="utf-8")],
+        handlers=[logging.StreamHandler(), logging.FileHandler(path, encoding="utf-8")],
     )
+    log = logging.getLogger("rami")
+    try:
+        config, config_error = load_config(), None
+    except Exception as err:  # a broken config file: still a session, with the reason in it
+        config, config_error = None, err
+    settings = config[0] if config else {}
+    keep = sessions.keep_count(settings)
+    for line in sessions.header(start, VERSION, args.dry_run, path, settings, keep):
+        log.info("%s", line)
     if MIGRATED:
-        logging.getLogger("rami").info("%s", MIGRATED)
-    settings, relics, supports, helpers = load_config()
-    Bot(settings, relics, supports, helpers, dry_run=args.dry_run).run()
+        log.info("%s", MIGRATED)
+    sessions.prune(keep, current=path)
+
+    bot, code, reason = None, 0, None
+    try:
+        if config_error:
+            code, reason = 1, f"config error: {config_error}"
+            log.info("STOPPED: %s", reason)
+        else:
+            bot = Bot(*config, dry_run=args.dry_run)
+            bot.run()
+    except KeyboardInterrupt:
+        code, reason = 130, "Ctrl+C"
+        raise
+    except BaseException as err:
+        code, reason = 1, f"error: {type(err).__name__}: {err}"
+        raise
+    finally:
+        runs = bot.runs if bot else 0
+        ore = sum(o for o in bot.ore_log if o is not None) if bot else 0
+        reason = reason or (bot.end_reason if bot else None) or "finished"
+        log.info("%s", sessions.footer(start, datetime.now(), runs, ore, code, reason))
+        logging.shutdown()
+    if code:
+        sys.exit(code)
 
 
 if __name__ == "__main__":

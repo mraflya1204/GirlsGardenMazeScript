@@ -20,3 +20,4 @@ stop_key: End             # press while the game (or R.A.M.I.) is focused to sto
 exit_early: true          # suspend the run (Suspend -> End Dive) once too many allies have died
 exit_after_deaths: 1      # ...this many (1 = at the first death, as before)
 area_step: 10             # raise the Start Area by this much once every Tune-up item is maxed
+log_keep: 50              # session log files to keep in logs/ (older ones are deleted)

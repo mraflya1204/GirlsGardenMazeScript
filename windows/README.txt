@@ -30,7 +30,7 @@ Stop: the Stop button, End while the game is the active window, or stop.bat.
 Settings (relics, shop, support units, floor step): the Settings button, or the
 files in config\. Changes apply from the next Start.
 
-Logs: logs\bot.log. Screens the bot didn't know: unknown\ (the Screenshots link).
+Logs: one file per session in logs\ (named by start time; the newest 50 are kept). Screens the bot didn't know: unknown\ (the Screenshots link).
 
 Updates: when a newer version is on GitHub, R.A.M.I. shows "Update to vX" at the top.
 Click it (with the bot stopped): R.A.M.I. downloads it, checks it, closes, installs it

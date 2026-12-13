@@ -1,7 +1,8 @@
 #!/bin/sh
 # Adds R.A.M.I. to the app menu and gives its window the R.A.M.I. name and icon in the taskbar
-# (KDE, GNOME, …): a .desktop entry and the icon, for this user only. Run it again after
-# moving or renaming this folder. Remove: delete rami.desktop and rami.png from the two
+# (KDE, GNOME, …): a .desktop entry and the icon, for this user only. Typing "rami" (no dots)
+# finds it too (Keywords). Run it again after moving or renaming this folder.
+# Remove: delete rami.desktop and rami.png from the two
 # folders below.
 here="$(dirname "$(readlink -f "$0")")"
 data="${XDG_DATA_HOME:-$HOME/.local/share}"
@@ -13,10 +14,11 @@ Type=Application
 Name=R.A.M.I.
 GenericName=Routine Automation & Maze Intelligence
 Comment=Maze Dive bot for Muv-Luv Girls Garden X
+Keywords=RAMI;rami;Maze Dive;Muv-Luv;Girls Garden;MLGG;bot;
 Exec="$here/gui.sh"
 Icon=rami
 Terminal=false
-Categories=Game;Utility;
+Categories=Game;
 StartupWMClass=Rami
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null

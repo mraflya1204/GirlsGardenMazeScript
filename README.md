@@ -15,7 +15,10 @@ press the stop key.
 (run it again after moving the folder).
 
 Keep the window beside the game, not on top of it: if it covers the game, the bot pauses
-rather than click it. The full log is also in `logs/bot.log`.
+rather than click it. Each session (Start → stop) is saved as its own file in `logs/`, named by
+its start time (`logs/2026-12-14_01-10-17.log`, `…_dry.log` for dry runs); the newest 50 are
+kept (`log_keep` in `config/settings.yaml`). The single `logs/bot.log` from before R.A.M.I. is left
+as it was.
 
 **From a terminal:**
 

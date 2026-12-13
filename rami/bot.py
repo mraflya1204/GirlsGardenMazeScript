@@ -194,12 +194,17 @@ class Bot:
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
+        self.end_reason = None  # why run() ended (the session log's footer)
 
     # ------------------------------------------------------------ basics
     def check_stop(self):
         if STOP_FILE.exists():
+            try:  # the window writes why ("app closed"); stop.sh / Stop leave it empty
+                why = STOP_FILE.read_text(encoding="utf-8", errors="replace").strip()
+            except OSError:
+                why = ""
             STOP_FILE.unlink(missing_ok=True)
-            raise Stop("stop requested (Stop button or stop.sh)")
+            raise Stop(why or "stop requested (Stop button or stop.sh)")
         if self.stop_key and self.stop_key.pressed.is_set():
             raise Stop(f"{self.stop_key.key} key pressed")
 
@@ -1137,10 +1142,13 @@ class Bot:
                 self.wait(self.s["poll_interval"] if not self.dry else 2.0)
         except Stop as stop:
             path = self.save_screenshot(str(stop)) if stop.screenshot else None
+            self.end_reason = str(stop)
             log.info("STOPPED: %s%s", stop, f" — screenshot: {path}" if path else "")
         except KeyboardInterrupt:
+            self.end_reason = "Ctrl+C"
             log.info("STOPPED: Ctrl+C")
         except GameNotFound as err:
+            self.end_reason = str(err)
             log.info("STOPPED: %s", err)
         finally:
             self.game.close()
