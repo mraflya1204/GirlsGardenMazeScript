@@ -110,6 +110,8 @@ CHARA_BAR_REGION = (430, 880, 760, 110)
 # Sale pop-up: the column of item buttons (Free / Purchase), where lit ones are looked for
 SALE_BTN_X0, SALE_BTN_X1, SALE_BTN_Y0, SALE_BTN_Y1 = 1170, 1410, 300, 850
 
+SHOP_FADE_GRACE = 20  # s after leaving the shop in which a shop picture is probably its fade-out
+
 SMALL_WINDOW = 960  # game windows narrower than this get a warning (tested: 800 wide misreads)
 
 MIN_PARTY = 5                             # a full party; deaths are counted from the most seen
@@ -185,7 +187,8 @@ class Bot:
         self.relic_wait_since = time.time()
         self.not_maxed = False
         self.last_action = (None, 0.0)
-        self.last_press = (None, 0.0, 0)   # (screen, label), when, how many presses in a row
+        self.last_press = (None, 0.0, 0)
+        self.shop_left_at = 0.0           # when Done / OK last took the bot out of the shop   # (screen, label), when, how many presses in a row
         self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"}
         # per-battle state
         self.speed_clicks = 0
@@ -716,6 +719,7 @@ class Bot:
         pos = v.find(img, "btn_ok_quit_ore", (950, 700, 340, 120), 0.8)
         if pos:
             self.click(pos, "quit_ore_dialog", '"OK" (quit with Ore remaining)')
+            self.left_shop()
             return True
         return False
 
@@ -866,8 +870,12 @@ class Bot:
         """Look at the screen, closing pop-ups until the shop is visible again."""
         for _ in range(10):
             img = self.look()
-            if self.identify(img) == "shop":
+            screen = self.identify(img)
+            if screen == "shop":
                 return img
+            if screen == "maze_dive" and self.just_left_shop():
+                log.info("the shop had already closed — carrying on")
+                raise ScreenChanged()
             if not self.try_close_popup(img):
                 self.wait(1.0)
         raise Stop("left the shop unexpectedly", True)
@@ -970,6 +978,12 @@ class Bot:
                      " → ".join(f"{s['menu']} ({', '.join(s['tabs'])})" if s.get("tabs") else s["menu"]
                                 for s in self.s["shop_order"]))
             return True
+        if self.just_left_shop():
+            # Probably the shop just left, still fading out: look again once it has settled.
+            self.wait(2.0)
+            if self.identify(self.look()) != "shop":
+                return False
+            img = self.last_img
         ore = self.ore(img)
         log.info("shop: %s Ore to spend", ore)
         self.not_maxed = False
@@ -992,15 +1006,24 @@ class Bot:
         if not pos:
             raise Stop("could not find the Done button", True)
         self.click(pos, "shop", "Done")
-        # The shop can take a while to fade out: wait until it's gone, so a last frame of it
-        # isn't taken for a new visit. Leaving with Ore left (everything maxed) asks "Quit with
-        # Tatsumiya Ore remaining?"; the main loop sees that dialog next and presses OK.
+        # Leaving with Ore left (everything maxed) asks "Quit with Tatsumiya Ore remaining?";
+        # the main loop sees that dialog next and presses OK (which waits the same way).
+        self.left_shop()
+        return True
+
+    def left_shop(self):
+        """Just pressed Done / OK to leave the shop. It takes a while to fade out: wait until
+        it's gone, so a last frame of it isn't taken for a new visit."""
+        self.shop_left_at = time.time()
         deadline = time.time() + 15
         while time.time() < deadline:
             self.wait(1.0)
             if self.identify(self.look()) != "shop":
                 break
-        return True
+        self.shop_left_at = time.time()
+
+    def just_left_shop(self):
+        return time.time() - self.shop_left_at < SHOP_FADE_GRACE
 
     def handlers(self):
         """Which handler each screen uses (the main loop and tests/regression.py share this)."""
