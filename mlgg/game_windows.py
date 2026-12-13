@@ -237,6 +237,7 @@ class Game:
             self.warned_shape = True
             print(f"warning: the game's inside is {w}x{h}, a different shape from 1920x1002 — "
                   "make the game windowed with that shape, or buttons may not be found", flush=True)
+        self.source_width = w  # text reading sharpens when the window is smaller than REF_W
         if (w, h) != (REF_W, REF_H):
             img = cv2.resize(img, (REF_W, REF_H), interpolation=cv2.INTER_AREA)
         return img

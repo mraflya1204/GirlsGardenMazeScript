@@ -106,14 +106,33 @@ def mean_brightness(img, region):
     return float(cv2.cvtColor(crop(img, region), cv2.COLOR_BGR2GRAY).mean())
 
 
+# Width of the game window the current picture was captured from. Pictures from a smaller
+# window are scaled up to 1920 wide and come out soft; text is then sharpened before reading
+# (tested on the saved screens shrunk to 1280/1080/960/800 wide). Full-size reading is unchanged.
+REF_WIDTH = 1920
+source_width = REF_WIDTH
+SHARPEN_BELOW = 0.87  # sharpen when the window is narrower than this share of REF_WIDTH
+
+
+def set_source_width(width):
+    global source_width
+    source_width = width or REF_WIDTH
+
+
 def ocr(img, region, invert=False, whitelist=None, psm=7) -> str:
     g = cv2.cvtColor(crop(img, region), cv2.COLOR_BGR2GRAY)
     g = cv2.resize(g, None, fx=3, fy=3, interpolation=cv2.INTER_CUBIC)
-    _, b = cv2.threshold(g, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    if invert:
-        b = 255 - b
     cfg = f"--psm {psm}" + (f" -c tessedit_char_whitelist={whitelist}" if whitelist else "")
-    return pytesseract.image_to_string(b, config=cfg).strip()
+
+    def read(gray):
+        _, b = cv2.threshold(gray, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
+        return pytesseract.image_to_string(255 - b if invert else b, config=cfg).strip()
+
+    if source_width < REF_WIDTH * SHARPEN_BELOW:  # unsharp mask for an upscaled (soft) picture
+        text = read(cv2.addWeighted(g, 3.0, cv2.GaussianBlur(g, (0, 0), 3), -2.0, 0))
+        if text:
+            return text  # sharpening can wipe out tiny labels (e.g. "x1"): then read as before
+    return read(g)
 
 
 def ocr_int(img, region, invert=False):

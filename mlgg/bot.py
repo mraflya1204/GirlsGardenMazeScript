@@ -109,6 +109,8 @@ CHARA_BAR_REGION = (430, 880, 760, 110)
 # Sale pop-up: the column of item buttons (Free / Purchase), where lit ones are looked for
 SALE_BTN_X0, SALE_BTN_X1, SALE_BTN_Y0, SALE_BTN_Y1 = 1170, 1410, 300, 850
 
+SMALL_WINDOW = 960  # game windows narrower than this get a warning (tested: 800 wide misreads)
+
 MIN_PARTY = 5                             # a full party; deaths are counted from the most seen
 
 # Route map: the ▼SELECT▼ marker sits above the column of nodes you can choose now
@@ -167,6 +169,7 @@ class Bot:
         self.runs = 0
         self.ore_log = []
         self.last_img = None
+        self.warned_small = False
         self.stop_key = None
         self.helper_placed_at = 0.0
         self.party_peak = 0  # most characters seen in this run (deaths = peak - now)
@@ -196,6 +199,13 @@ class Bot:
         while True:
             try:
                 self.last_img = self.game.capture()
+                width = getattr(self.game, "source_width", None)
+                v.set_source_width(width)
+                if width and width < SMALL_WINDOW and not self.warned_small:
+                    self.warned_small = True
+                    log.info("the game window is only %d px wide: below %d the bot misreads things "
+                             "(e.g. the party size). Make the game window bigger if you can.",
+                             width, SMALL_WINDOW)
                 return self.last_img
             except Exception as err:
                 why = ("the game window isn't visible — minimised or on another desktop?"

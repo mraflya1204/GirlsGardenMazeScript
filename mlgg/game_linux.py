@@ -82,6 +82,7 @@ class Game:
             self.win = None  # window was recreated; find it again next time
             raise
         img = np.frombuffer(raw.data, np.uint8).reshape(h, w, 4)[:, :, :3].copy()
+        self.source_width = w  # text reading sharpens when the window is smaller than REF_W
         if (w, h) != (REF_W, REF_H):
             img = cv2.resize(img, (REF_W, REF_H), interpolation=cv2.INTER_AREA)
         return img
