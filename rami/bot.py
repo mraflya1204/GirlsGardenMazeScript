@@ -137,7 +137,7 @@ MULTIPLIER_VALUE = (1665, 157, 100, 40)   # "x1" / "x10" / "MAX"
 MULTIPLIER_REGION = (1650, 145, 150, 60)  # where the MAX label picture is looked for
 MULTIPLIER_BTN = (1793, 176)              # the cycle button right of the value
 SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
-FINAL_TOTAL_REGION = (960, 490, 190, 85)
+FINAL_TOTAL_REGION = (760, 490, 390, 85)  # right-aligned number: room for 5 digits, clear of "Final Total"
 
 
 def slot_btn_region(i):
