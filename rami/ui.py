@@ -327,3 +327,155 @@ class Field(tk.Frame):
     def focus(self):
         self.entry.focus_set()
         self.entry.select_range(0, "end")
+
+
+# ---------------------------------------------------------------- switches
+def _track(on, enabled, focused, outer):
+    """The image of a toggle switch: a pill track with a round knob."""
+    w, h = T.px(38), T.px(22)
+    key = ("track", on, enabled, focused, outer, w, h)
+    if key in _cache:
+        return _cache[key]
+    W, H = w * SS, h * SS
+    img = Image.new("RGB", (W, H), T.hex_rgb(outer))
+    d = ImageDraw.Draw(img)
+    if on:
+        track, edge, knob = (T.PINK, T.PINK, T.ON_PINK) if enabled else (T.SURFACE_HI, T.BORDER, T.DISABLED)
+    else:
+        track, edge, knob = T.SURFACE_HI, (T.BORDER_HI if enabled else T.BORDER), (T.MUTED if enabled else T.DISABLED)
+    if focused:
+        edge = T.PINK_SOFT
+    d.rounded_rectangle((0, 0, W - 1, H - 1), H // 2, fill=T.hex_rgb(edge))
+    b = SS * (2 if focused else 1)
+    d.rounded_rectangle((b, b, W - 1 - b, H - 1 - b), H // 2 - b, fill=T.hex_rgb(track))
+    r = H // 2 - 3 * SS
+    cx = W - H // 2 if on else H // 2
+    d.ellipse((cx - r, H // 2 - r, cx + r, H // 2 + r), fill=T.hex_rgb(knob))
+    photo = ImageTk.PhotoImage(img.resize((w, h), Image.LANCZOS))
+    _cache[key] = photo
+    return photo
+
+
+class Toggle(tk.Label):
+    """An on/off switch with its label: click, Space or Enter flips it. command(on) is called
+    after a change. set_enabled(False, reason) greys it out; the tooltip then says why."""
+
+    def __init__(self, parent, text, command=None, on=False, outer=T.BG, tooltip=None, font="body"):
+        super().__init__(parent, text="  " + text, compound="left", bd=0, bg=outer, font=T.font(font),
+                         cursor="hand2", takefocus=1, highlightthickness=0, padx=T.px(4))
+        self.outer, self.command, self.on, self.enabled, self.reason = outer, command, on, True, ""
+        self.tip_text = tooltip
+        Tooltip(self, lambda: self.reason if not self.enabled and self.reason else
+                (self.tip_text() if callable(self.tip_text) else self.tip_text))
+        self.bind("<Button-1>", lambda _: self.flip())
+        self.bind("<KeyPress-space>", lambda _: self.flip())
+        self.bind("<KeyPress-Return>", lambda _: self.flip())
+        self.bind("<FocusIn>", lambda _: self._draw())
+        self.bind("<FocusOut>", lambda _: self._draw())
+        self._draw()
+
+    def flip(self):
+        if self.enabled:
+            self.set(not self.on)
+            if self.command:
+                self.command(self.on)
+
+    def set(self, on):
+        self.on = bool(on)
+        self._draw()
+
+    def set_enabled(self, on, reason=""):
+        self.enabled, self.reason = on, "" if on else reason
+        self.config(cursor="hand2" if on else "arrow", takefocus=1 if on else 0)
+        self._draw()
+
+    def _draw(self):
+        focused = self.enabled and self.focus_displayof() == self
+        self.image = _track(self.on, self.enabled, focused, self.outer)
+        self.config(image=self.image, fg=(T.TEXT if self.on else T.MUTED) if self.enabled else T.DISABLED)
+
+
+class Segmented(tk.Frame):
+    """Pick one of a few options, all visible: [ Automatic | Cursor ]. command(value) is called
+    after a change."""
+
+    def __init__(self, parent, options, value, command=None, outer=T.BG, tooltip=None, font="hint"):
+        super().__init__(parent, bg=outer)
+        self.command, self.value, self.enabled, self.reason = command, value, True, ""
+        self.buttons = {}
+        for i, opt in enumerate(options):
+            b = PillButton(self, opt, lambda o=opt: self.pick(o), kind="ghost", outer=outer, font=font,
+                           padx=12, pady=4, tooltip=tooltip)
+            b.pack(side="left", padx=(0 if i == 0 else T.px(3), 0))
+            self.buttons[opt] = b
+        self.set(value)
+
+    def pick(self, value):
+        if self.enabled and value != self.value:
+            self.set(value)
+            if self.command:
+                self.command(value)
+
+    def set(self, value):
+        self.value = value
+        for opt, b in self.buttons.items():
+            b.set_kind("selected" if opt == value else "ghost")
+
+    def set_enabled(self, on, reason=""):
+        self.enabled = on
+        for opt, b in self.buttons.items():
+            # the chosen option stays readable (it is what will be used); the other one is off
+            b.set_enabled(on or opt == self.value, reason)
+            if not on and opt == self.value:
+                b.reason = reason
+                b.config(cursor="arrow")
+
+
+# ---------------------------------------------------------------- banner
+class Banner(Card):
+    """A rounded notice in a meaning colour: icon, bold title, a line of help, and optional
+    action links [(text, function)]. show(...) / hide()."""
+
+    def __init__(self, parent, outer=T.BG):
+        super().__init__(parent, outer=outer, fill=T.SURFACE, glow=False, pad=10)
+        self.outer = outer
+        row = tk.Frame(self.body, bg=T.SURFACE)
+        row.pack(fill="x")
+        self.icon = tk.Label(row, font=T.font("head"), bg=T.SURFACE)
+        self.icon.pack(side="left", anchor="n", padx=(0, T.px(10)))
+        col = tk.Frame(row, bg=T.SURFACE)
+        col.pack(side="left", fill="x", expand=True)
+        self.title = tk.Label(col, font=T.font("button"), bg=T.SURFACE, anchor="w", justify="left")
+        self.title.pack(fill="x")
+        self.text = tk.Label(col, font=T.font("hint"), bg=T.SURFACE, fg=T.TEXT, anchor="w", justify="left")
+        self.text.pack(fill="x")
+        self.actions = tk.Frame(col, bg=T.SURFACE)
+        self.actions.pack(fill="x")
+        self.parts = [self.body, row, self.icon, col, self.title, self.text, self.actions]
+        self.bind("<Configure>", self._wrap, add="+")
+
+    def _wrap(self, _=None):
+        w = self.winfo_width() - T.px(90)
+        if w > 100:
+            self.title.config(wraplength=w)
+            self.text.config(wraplength=w)
+
+    def show(self, colour, icon, title, text="", actions=()):
+        fill = T.mix(colour, T.SURFACE, 0.12)
+        for w in self.parts:
+            w.config(bg=fill)
+        self.set_fill(fill, edge=T.mix(colour, T.SURFACE, 0.7))
+        self.icon.config(text=icon, fg=colour)
+        self.title.config(text=title, fg=colour)
+        self.text.config(text=text)
+        self.text.pack_configure() if text else self.text.pack_forget()
+        for child in self.actions.winfo_children():
+            child.destroy()
+        for i, (label, fn) in enumerate(actions):
+            a = tk.Label(self.actions, text=label + "  ›", font=T.font("hint"), bg=fill, fg=T.PINK_SOFT,
+                         cursor="hand2")
+            a.pack(side="left", padx=(0, T.px(14)), pady=(T.px(4), 0))
+            a.bind("<Button-1>", lambda _, f=fn: f())
+        if text and not self.text.winfo_ismapped():
+            self.text.pack(fill="x", before=self.actions)
+        self._wrap()

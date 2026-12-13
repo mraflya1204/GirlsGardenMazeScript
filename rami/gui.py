@@ -27,6 +27,23 @@ from .version import VERSION
 STOP_GRACE = 15        # seconds to wait for a clean stop before killing the bot
 ASKED = wording.ASKED   # stops you asked for: not errors
 ACTIVITY_ROWS = 3       # lines in "Latest activity"
+# The status pill: icon, words, colour — never colour alone
+STATUS = {
+    "idle":     ("○", "Idle", T.MUTED, "Not started yet. Press Start (Ctrl+Enter) on any Maze Dive screen."),
+    "running":  ("●", "Running", T.MINT, "The bot is playing."),
+    "dry":      ("●", "Dry run", T.LAVENDER, "Dry run: watching and logging only, nothing is pressed."),
+    "paused":   ("Ⅱ", "Paused", T.PEACH, "Waiting: see the note below the header."),
+    "stopping": ("◌", "Stopping…", T.PEACH, "The bot finishes its current step, then stops."),
+    "stopped":  ("■", "Stopped", T.MUTED, "Stopped. Press Start to dive again."),
+    "problem":  ("■", "Stopped · needs a look", T.CORAL, "Stopped by a problem: the Dive tab says what to do."),
+}
+DRY_TIP = ("Dry run: the bot only watches and writes in the log what it would press. It never presses "
+           "anything, so it's a safe way to check it recognises your screens. Applies at the next Start.")
+CONTROL_TIP = ("How R.A.M.I. presses the game (applies at the next Start):\n"
+               "• Automatic: touch input, your mouse stays free. If touch can't work, it falls back to the mouse.\n"
+               "• Cursor: moves your real mouse pointer, so don't use the mouse meanwhile.\n"
+               "With the game in gamescope (Linux) it plays in the background either way.")
+LOCKED = "Change it while the bot is stopped (it applies at the next Start)"
 
 
 # Colours, fonts and shapes: rami/theme.py; the drawn widgets: rami/ui.py.
@@ -60,6 +77,8 @@ class App:
         self.release = None  # a newer release, once found
         self.session_path = None  # the running session's log file (from its header line)
         self.footer_seen = False
+        self.stopped_by_problem = False
+        self.stop_key_name = "End"
         self.alltime_base, self.alltime_running = None, False
         self.session_start = None
         self.updating = False
@@ -111,30 +130,31 @@ class App:
         bar = tk.Frame(root, bg=T.BG)
         bar.pack(side="bottom", fill="x", padx=p(T.PAD), pady=(p(6), p(14)))
         self.start_btn = ui.PillButton(bar, "▶  Start", self.start, kind="primary", outer=T.BG,
-                                       tooltip="Start the bot (it plays from any Maze Dive screen)")
+                                       tooltip="Start the bot (Ctrl+Enter). It plays from any Maze Dive screen.")
         self.start_btn.pack(side="left")
         self.stop_btn = ui.PillButton(bar, "■  Stop", self.stop, kind="danger", outer=T.BG,
-                                      tooltip="Stop after the current step (same as the stop key)")
+                                      tooltip=lambda: f"Stop after the current step ({self.stop_key_name}, "
+                                                      "in the game or here; or stop.sh)")
         self.stop_btn.pack(side="left", padx=(p(10), 0))
         self.stop_btn.set_enabled(False, "Not running")
         self.dry = tk.BooleanVar(value=False)
-        self.dry_lbl = tk.Label(bar, font=f_body, bg=T.BG, fg=T.MUTED, cursor="hand2", padx=p(14))
-        self.dry_lbl.pack(side="left", padx=(p(8), 0))
-        self.dry_lbl.bind("<Button-1>", lambda _: self.toggle_dry())
+        self.dry_toggle = ui.Toggle(bar, "Dry run", command=lambda on: self.dry.set(on), outer=T.BG,
+                                    tooltip=DRY_TIP)
+        self.dry_toggle.pack(side="left", padx=(p(16), 0))
+        self.dry_lbl = self.dry_toggle  # (old name)
         self.dry.trace_add("write", lambda *_: self.draw_dry())
-        self.draw_dry()
         # Control: how the bot presses. Saved in settings.yaml; used from the next Start.
-        self.mode_lbl = tk.Label(bar, font=f_body, bg=T.BG, fg=T.MUTED, cursor="hand2", padx=p(6))
-        self.mode_lbl.pack(side="left")
-        self.mode_lbl.bind("<Button-1>", lambda _: self.toggle_mode())
+        ctl = tk.Frame(bar, bg=T.BG)
+        ctl.pack(side="left", padx=(p(16), 0))
+        ctl_lbl = tk.Label(ctl, text="Control", font=f_hint, bg=T.BG, fg=T.MUTED)
+        ctl_lbl.pack(side="left", padx=(0, p(6)))
+        ui.Tooltip(ctl_lbl, CONTROL_TIP)
         self.mode = "cursor" if str(self.setting("input_mode", "automatic")).lower() == "cursor" else "automatic"
-        self.draw_mode()
-        for text, action in (("Screenshots ↗", self.open_unknown), ("Settings", self.open_settings)):
-            link = tk.Label(bar, text=text, font=f_body, bg=T.BG, fg=T.MUTED, cursor="hand2", padx=p(6))
-            link.pack(side="right")
-            link.bind("<Button-1>", lambda _, a=action: a())
-            link.bind("<Enter>", lambda _, l=link: l.config(fg=T.PINK_SOFT))
-            link.bind("<Leave>", lambda _, l=link: l.config(fg=T.MUTED))
+        self.mode_switch = ui.Segmented(ctl, ("Automatic", "Cursor"), self.mode.capitalize(),
+                                        command=lambda v: self.set_mode(v.lower()), outer=T.BG,
+                                        tooltip=CONTROL_TIP)
+        self.mode_switch.pack(side="left")
+        self.mode_lbl = ctl  # (old name)
         self.settings_win = None
 
         style = ttk.Style(root)
@@ -147,6 +167,9 @@ class App:
         # Tabs: Dive (the dashboard) and Log
         tabs = tk.Frame(root, bg=T.BG)
         tabs.pack(fill="x", padx=p(T.PAD), pady=(p(2), p(4)))
+        self.tabs_row = tabs
+        # Paused: impossible to miss, on both tabs (between the header and the tabs)
+        self.pause_banner = ui.Banner(root)
         self.tab_btns = {}
         for i, name in enumerate(("Dive", "Log")):
             b = ui.PillButton(tabs, ("✦  " if name == "Dive" else "☰  ") + name, lambda n=name: self.show_tab(n),
@@ -154,6 +177,10 @@ class App:
                               tooltip=f"{name} (Ctrl+{i + 1})")
             b.pack(side="left", padx=(0 if i == 0 else p(6), 0))
             self.tab_btns[name] = b
+        for text, action, tip in (("Screenshots ↗", self.open_unknown, "Screens the bot didn't know, and stop screenshots"),
+                                  ("⚙  Settings", self.open_settings, "Relics, shop, support units, floor step, stop key")):
+            b = ui.PillButton(tabs, text, action, kind="ghost", outer=T.BG, font="hint", padx=12, pady=5, tooltip=tip)
+            b.pack(side="right", padx=(p(6), 0))
         self.alerts = 0
         self.alert_badge = ui.Badge(tabs, outer=T.BG, font="small", padx=8, pady=2)
         ui.Tooltip(self.alert_badge, "Warnings or stops since you last looked at the Log")
@@ -184,9 +211,10 @@ class App:
             cap.pack(fill="x")
             self.value_labels[label], self.captions[label] = value, cap
 
-        # Stop reason (shown only when the bot stopped for a reason)
+        # Why the bot stopped: a coral banner with what to do, or a quiet line for a stop you asked for
         self.reason = tk.StringVar(value="")
-        self.reason_lbl = tk.Label(dive, textvariable=self.reason, font=f_body, bg=T.BG, fg=T.CORAL,
+        self.stop_banner = ui.Banner(dive)
+        self.reason_lbl = tk.Label(dive, textvariable=self.reason, font=f_hint, bg=T.BG, fg=T.MUTED,
                                    anchor="w", justify="left", wraplength=p(740))
 
         # Latest activity: the last few things the bot did, in plain words
@@ -223,8 +251,11 @@ class App:
         root.bind("<Control-Key-1>", lambda _: self.show_tab("Dive"))
         root.bind("<Control-Key-2>", lambda _: self.show_tab("Log"))
         root.bind("<Control-f>", lambda _: (self.show_tab("Log"), self.logview.focus_search()))
-        self.set_state("Stopped", T.MUTED)
+        self.status = None
+        self.set_status("idle")
         self.draw_alltime()
+        root.bind("<Control-Return>", lambda _: self.start())
+        root.bind("<Control-KP_Enter>", lambda _: self.start())
         ui.Tooltip(self.captions["ORE EARNED"], "All-time: the Ore of every session still kept in logs/ "
                                                  "(the newest 50; see log_keep in settings.yaml)")
 
@@ -242,6 +273,8 @@ class App:
         for seq in self.stop_binds:
             self.root.unbind(seq)
         key = normalise(self.setting("stop_key", "End")) or "End"
+        self.stop_key_name = key
+        self.stop_btn.set_text(f"■  Stop · {key}")
         names = [key, key.upper()] if len(key) == 1 and key.isalpha() else [key]
         self.stop_binds = [f"<KeyPress-{n}>" for n in names]
         for seq in self.stop_binds:
@@ -293,7 +326,7 @@ class App:
                 parent=self.root):
             return
         self.updating = True
-        self.start_btn.set_enabled(False)
+        self.start_btn.set_enabled(False, "Updating — R.A.M.I. reopens when it is done")
         self.update_lbl.config(text="Downloading…", cursor="")
         threading.Thread(target=self.do_update, daemon=True).start()
 
@@ -325,40 +358,81 @@ class App:
             self.root.destroy()
         self.calls.put(install)
 
+    def running(self):
+        return bool(self.proc and self.proc.poll() is None)
+
     def toggle_dry(self):
-        if not (self.proc and self.proc.poll() is None):
+        if not self.running():
             self.dry.set(not self.dry.get())
 
     def draw_dry(self):
-        on = self.dry.get()
-        self.dry_lbl.config(text=("◉" if on else "○") + "  Dry run", fg=T.PEACH if on else T.MUTED)
+        self.dry_toggle.set(self.dry.get())
 
-    def toggle_mode(self):
-        if self.proc and self.proc.poll() is None:
+    def set_mode(self, mode):
+        if self.running():
+            self.draw_mode()
             return  # applies at Start: don't change it under a running bot
         from .settings_window import write_setting
-        self.mode = "cursor" if self.mode == "automatic" else "automatic"
+        self.mode = mode
         write_setting("input_mode", self.mode,
                       "cursor: the bot moves your mouse | automatic: touch, your mouse stays free")
         self.draw_mode()
 
+    def toggle_mode(self):
+        self.set_mode("cursor" if self.mode == "automatic" else "automatic")
+
     def draw_mode(self):
-        auto = self.mode == "automatic"
-        self.mode_lbl.config(text="Control:  " + ("Automatic" if auto else "Cursor") + "  ⇄",
-                             fg=T.PINK_SOFT if auto else T.MUTED)
+        self.mode_switch.set(self.mode.capitalize())
+
+    def lock_options(self, locked):
+        """Dry run and Control apply at Start: greyed out (with the reason) while running."""
+        self.dry_toggle.set_enabled(not locked, LOCKED)
+        self.mode_switch.set_enabled(not locked, LOCKED)
+
+    def set_status(self, status):
+        icon, text, colour, tip = STATUS[status]
+        self.status = status
+        self.pill.set(f"{icon}  {text}", T.mix(colour, T.BG, 0.16), colour, edge=T.mix(colour, T.BG, 0.45))
+        self.pill_tip = tip
+        if not getattr(self, "pill_tooltip", None):
+            self.pill_tooltip = ui.Tooltip(self.pill, lambda: self.pill_tip)
 
     def set_state(self, text, colour):
+        """Old way to set the pill with any words (the local auto-fix window uses it)."""
         self.pill.set("●  " + text, T.mix(colour, T.BG, 0.16), colour, edge=T.mix(colour, T.BG, 0.45))
+        self.pill_tip = text
+
+    def set_paused(self, title, text):
+        if self.status != "paused":
+            self.status_before_pause = self.status
+        self.set_status("paused")
+        self.pause_banner.show(T.PEACH, "Ⅱ", title, text)
+        self.pause_banner.pack(fill="x", padx=T.px(T.PAD - T.GLOW_SIZE), before=self.tabs_row)
+
+    def clear_paused(self):
+        if self.status == "paused":
+            self.set_status(getattr(self, "status_before_pause", "running"))
+        self.pause_banner.pack_forget()
 
     def set_reason(self, text):
+        """Why the bot stopped: what happened and what to do (empty: hide)."""
         self.reason.set(text)
-        # A stop you asked for isn't an error: grey; anything else: red.
-        asked = any(k in text for k in ASKED)
-        self.reason_lbl.config(fg=T.MUTED if asked else T.CORAL)
-        if text:
+        self.stop_banner.pack_forget()
+        self.reason_lbl.pack_forget()
+        if not text:
+            return
+        kind, title, help_ = wording.explain_stop(text)
+        if kind == "asked":
+            self.reason.set("Stopped as you asked. Press Start to dive again ♪")
             self.reason_lbl.pack(fill="x", padx=T.px(T.PAD), pady=(T.px(2), T.px(4)), before=self.activity_card)
-        else:
-            self.reason_lbl.pack_forget()
+            return
+        self.stopped_by_problem = True
+        actions = [("See the log", lambda: self.show_tab("Log"))]
+        if wording.screenshot_in(text):
+            actions.insert(0, ("Open Screenshots", self.open_unknown))
+        detail = text.split(" — screenshot:")[0]
+        self.stop_banner.show(T.CORAL, "■", title, f"{help_}\nDetails: {detail}", actions)
+        self.stop_banner.pack(fill="x", padx=T.px(T.PAD - T.GLOW_SIZE), before=self.activity_card)
 
     # ------------------------------------------------------------------ bot process
     def start(self):
@@ -378,6 +452,8 @@ class App:
                                      text=True, encoding="utf-8", errors="replace", bufsize=1,
                                      env=env, **extra)
         threading.Thread(target=self.read_output, args=(self.proc,), daemon=True).start()
+        self.stopped_by_problem = False
+        self.pause_banner.pack_forget()
         self.stop_asked_at = None
         self.ore_total = 0
         self.session_path = self.session_start = None
@@ -390,25 +466,26 @@ class App:
         self.alert_badge.pack_forget()
         self.alltime_base, self.alltime_running = sessions.all_time_ore(), True
         self.draw_alltime()
-        if self.dry.get():
-            self.set_state("Dry run", T.PEACH)
-        else:
-            self.set_state("Running", T.MINT)
+        self.set_status("dry" if self.dry.get() else "running")
+        self.lock_options(True)
         self.start_btn.set_enabled(False, "Already running")
         self.stop_btn.set_enabled(True)
 
     def read_output(self, proc):
+        # every line carries its process: after a quick restart the old bot's last lines (and
+        # its exit) must not land on the new session
         for line in proc.stdout:
-            self.lines.put(line.rstrip("\n"))
+            self.lines.put((proc, line.rstrip("\n")))
         proc.wait()
-        self.lines.put(None)  # finished
+        self.lines.put((proc, None))  # finished
 
     def stop(self, why=""):
         if not (self.proc and self.proc.poll() is None):
             return
         STOP_FILE.write_text(why, encoding="utf-8")  # the bot checks for it, stops cleanly, logs why
         self.stop_asked_at = time.time()
-        self.set_state("Stopping…", T.PEACH)
+        self.set_status("stopping")
+        self.pause_banner.pack_forget()
         self.stop_btn.set_enabled(False, "Stopping — the bot finishes its current step first")
         self.add("--- stop requested ---", "gui")
 
@@ -447,7 +524,9 @@ class App:
             pass
         try:
             while True:
-                line = self.lines.get_nowait()
+                proc, line = self.lines.get_nowait()
+                if proc is not self.proc:
+                    continue  # an earlier bot's leftovers (its own log file has them)
                 if line is None:
                     self.finished()
                 else:
@@ -489,15 +568,37 @@ class App:
             self.draw_alltime()
             ui.pop(self.value_labels["RUNS"])
             ui.pop(self.value_labels["ORE EARNED"])
+        m = re.search(r"runs completed: (\d+), Tatsumiya Ore earned: (\d+)", line)
+        if m:  # the bot's own totals at the end: the cards agree with them
+            self.runs.set(m.group(1))
+            self.ore_total = int(m.group(2))
+            self.ore.set(f"{self.ore_total:,}")
         if "STOPPED:" in line:
             self.set_reason(line.split("STOPPED:", 1)[1].strip())
+        # paused: another window covers the game, or the game window went out of sight
+        if "PAUSED:" in line:
+            limit = self.setting("covered_timeout", 120)
+            self.set_paused("Paused — another window is covering the game",
+                            "Bring the game to the front, or move that window aside. R.A.M.I. carries on "
+                            f"by itself (if it stays covered for {limit} s, it stops).")
+        elif line.endswith("— waiting for it"):
+            limit = self.setting("window_lost_timeout", 60)
+            self.set_paused("Waiting for the game window… (・_・;)",
+                            "The game window can't be seen: minimised, closed or on another desktop? Restore "
+                            f"it and R.A.M.I. carries on (it stops after {limit} s).")
+        elif self.status == "paused" and re.search(r"  (resumed|screen: |click |\[dry-run\])", line):
+            self.clear_paused()  # working again
         self.add(line)
 
     def finished(self):
         code = self.proc.returncode if self.proc else None
         if code or not self.footer_seen:  # a normal end is already in the bot's own last line
             self.add(f"--- bot exited (code {code}) ---", "stop" if code else None)
-        self.set_state("Stopped", T.MUTED)
+            if code and not self.stopped_by_problem:
+                self.set_reason(f"error: the bot ended with code {code}")
+        self.pause_banner.pack_forget()
+        self.set_status("problem" if self.stopped_by_problem else "stopped")
+        self.lock_options(False)
         self.screen.set("–")
         self.start_btn.set_enabled(True)
         self.stop_btn.set_enabled(False, "Not running")

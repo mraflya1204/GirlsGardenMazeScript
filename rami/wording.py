@@ -151,3 +151,48 @@ def activity(entry):
     if k in ("warning", "error", "stopped"):
         return msg.replace("STOPPED: ", "Stopped: ")
     return None
+
+
+# ---------------------------------------------------------------- why it stopped
+# (words in the bot's STOPPED reason, headline, what to do). First match wins.
+STOP_HELP = [
+    (("No window titled",), "Couldn't find the game window",
+     "Start the game in windowed mode and open Maze Dive, then press Start."),
+    (("isn't visible", "minimised", "has no size", "can't capture"), "The game window went out of sight",
+     "Restore the game window (not minimised, on this desktop), then press Start."),
+    (("stayed covered",), "The game stayed covered for too long",
+     "Keep the game visible: put R.A.M.I. beside it, not on top. Then press Start."),
+    (("server reset",), "The game is stuck on an empty cave (server reset)",
+     "Restart the game and go back to Maze Dive, then press Start."),
+    (("unrecognised screen",), "R.A.M.I. didn't recognise this screen",
+     "Close any pop-up or go back to a Maze Dive screen, then press Start. A screenshot was saved."),
+    (("stuck on",), "The game seemed stuck",
+     "Check the game (a screenshot was saved), then press Start to carry on."),
+    (("refused to click",), "Stopped before pressing a protected button",
+     "A safety stop: nothing was pressed. Check the game, then press Start."),
+    (("config error",), "A settings file has a mistake",
+     "Open Settings and fix the value named here, then press Start."),
+    (("error:",), "Something went wrong inside R.A.M.I.",
+     "The last lines in the Log tab say what happened. Pressing Start usually carries on."),
+    (("didn't stop within",), "The bot didn't stop in time and was ended",
+     "Nothing is lost: the log file is complete. Press Start to carry on."),
+]
+
+
+def explain_stop(reason):
+    """('asked', None, None) for a stop you asked for; otherwise ('problem', headline, help)
+    — the headline says what happened, the help what to do (Nielsen #9)."""
+    reason = (reason or "").strip()
+    if any(k in reason for k in ASKED) and "didn't stop within" not in reason:
+        return "asked", None, None
+    for words, title, help_ in STOP_HELP:
+        if any(w in reason for w in words):
+            return "problem", title, help_
+    return "problem", "The bot stopped: " + reason.split(" — screenshot:")[0], \
+        "Check the game, then press Start. The Log tab has the details."
+
+
+def screenshot_in(reason):
+    """The screenshot path a STOPPED reason mentions, if any."""
+    m = re.search(r" — screenshot: (.+)$", reason or "")
+    return m.group(1).strip() if m else None

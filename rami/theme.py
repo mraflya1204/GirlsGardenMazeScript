@@ -143,8 +143,10 @@ def load_font_files():
             for f in files:
                 loaded += add(str(f), 0x10, None) > 0  # FR_PRIVATE
         else:
-            lib = ctypes.util.find_library("fontconfig") or "libfontconfig.so.1"
-            fc = ctypes.CDLL(lib)
+            try:  # the usual name first: find_library runs ldconfig, which is slow
+                fc = ctypes.CDLL("libfontconfig.so.1")
+            except OSError:
+                fc = ctypes.CDLL(ctypes.util.find_library("fontconfig") or "libfontconfig.so")
             fc.FcConfigAppFontAddFile.argtypes = [ctypes.c_void_p, ctypes.c_char_p]
             for f in files:
                 loaded += bool(fc.FcConfigAppFontAddFile(None, str(f).encode()))
@@ -248,6 +250,13 @@ PAIRS = [
     (TEXT, SELECT, 4.5, "selected text"),
     (PINK_SOFT, SELECTED_FILL, 4.5, "active tab / chip text"),
     (MUTED, BG, 4.5, "inactive tab / chip text"),
+    (PEACH, mix(PEACH, SURFACE, 0.12), 4.5, "peach banner title (paused)"),
+    (CORAL, mix(CORAL, SURFACE, 0.12), 4.5, "coral banner title (stopped with a problem)"),
+    (TEXT, mix(CORAL, SURFACE, 0.12), 4.5, "banner text"),
+    (PINK_SOFT, mix(PEACH, SURFACE, 0.12), 4.5, "banner action links"),
+    (ON_PINK, PINK, 3.0, "switch knob on its track (on)"),
+    (MUTED, SURFACE_HI, 3.0, "switch knob on its track (off)"),
+    (LAVENDER, BG, 4.5, "dry-run status text"),
     (BORDER_HI, SURFACE, 3.0, "edges of inputs / outlined buttons on cards"),
     (BORDER_HI, BG, 3.0, "edges of outlined buttons on the window"),
 ]
