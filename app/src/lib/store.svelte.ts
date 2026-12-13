@@ -23,6 +23,7 @@ class AppState {
   config = $state<Config | null>(null);
   version = $state("");
   tab = $state<"dive" | "log" | "history" | "settings">("dive");
+  alerts = $state(0);                         // warnings since the Log was last looked at
   private problem = false;
 
   constructor() {
@@ -92,6 +93,7 @@ class AppState {
       if (msg.startsWith("PAUSED") || msg.endsWith("— waiting for it")) this.status = "paused";
       else if (this.status === "paused" && /^(resumed|screen: |click |\[dry-run\])/.test(msg)) this.status = "running";
     }
+    if (e.group === "warning" && this.tab !== "log") this.alerts++;
     const v = voice(e);
     if (v) this.say(v);
   }

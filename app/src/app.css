@@ -403,3 +403,9 @@ button:focus:not(:focus-visible) { outline: none; }
 .seg button:disabled { cursor: not-allowed; opacity: .55; }
 .update-chip { border-color: var(--peach); color: var(--peach); }
 .version { font-size: 13px; color: var(--ink-faint); align-self: flex-end; margin-bottom: 6px; }
+.alert-n { display: inline-block; margin-left: 8px; min-width: 22px; padding: 0 6px; border-radius: 99px; font-size: 12px; line-height: 20px;
+  background: var(--peach); color: #fff; vertical-align: 2px; }
+.empty-log { padding: 60px 20px; text-align: center; color: var(--ink-faint); font-size: 18px; }
+.ghost:disabled { opacity: .4; cursor: default; background: none; }
+.menu button:disabled { color: var(--ink-faint); cursor: default; background: none; }
+.menu { max-height: 60vh; overflow: auto; }
