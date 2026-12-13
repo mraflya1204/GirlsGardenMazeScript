@@ -380,7 +380,7 @@ class App:
         self.pill.set("●  " + text, T.mix(colour, T.BG, 0.16), colour, edge=T.mix(colour, T.BG, 0.45))
         self.pill_tip = text
 
-    def set_paused(self, title, text):
+    def set_paused(self, title, text=""):
         if self.status != "paused":
             self.status_before_pause = self.status
         self.set_status("paused")
@@ -542,15 +542,9 @@ class App:
             self.set_reason(line.split("STOPPED:", 1)[1].strip())
         # paused: another window covers the game, or the game window went out of sight
         if "PAUSED:" in line:
-            limit = self.setting("covered_timeout", 120)
-            self.set_paused("Paused — another window is covering the game",
-                            "Bring the game to the front, or move that window aside. R.A.M.I. carries on "
-                            f"by itself (if it stays covered for {limit} s, it stops).")
+            self.set_paused("Paused — another window is covering the game")
         elif line.endswith("— waiting for it"):
-            limit = self.setting("window_lost_timeout", 60)
-            self.set_paused("Waiting for the game window… (・_・;)",
-                            "The game window can't be seen: minimised, closed or on another desktop? Restore "
-                            f"it and R.A.M.I. carries on (it stops after {limit} s).")
+            self.set_paused("Waiting for the game window… (・_・;)")
         elif self.status == "paused" and re.search(r"  (resumed|screen: |click |\[dry-run\])", line):
             self.clear_paused()  # working again
         self.add(line)
