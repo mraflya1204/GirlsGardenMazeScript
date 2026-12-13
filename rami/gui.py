@@ -37,8 +37,6 @@ STATUS = {
     "stopped":  ("■", "Stopped", T.MUTED, "Stopped. Press Start to dive again."),
     "problem":  ("■", "Stopped · needs a look", T.CORAL, "Stopped by a problem: the Dive tab says what to do."),
 }
-DRY_TIP = ("Dry run: the bot only watches and writes in the log what it would press. It never presses "
-           "anything, so it's a safe way to check it recognises your screens. Applies at the next Start.")
 CONTROL_TIP = ("How R.A.M.I. presses the game (applies at the next Start):\n"
                "• Automatic: touch input, your mouse stays free. If touch can't work, it falls back to the mouse.\n"
                "• Cursor: moves your real mouse pointer, so don't use the mouse meanwhile.\n"
@@ -137,12 +135,8 @@ class App:
                                                       "in the game or here; or stop.sh)")
         self.stop_btn.pack(side="left", padx=(p(10), 0))
         self.stop_btn.set_enabled(False, "Not running")
-        self.dry = tk.BooleanVar(value=False)
-        self.dry_toggle = ui.Toggle(bar, "Dry run", command=lambda on: self.dry.set(on), outer=T.BG,
-                                    tooltip=DRY_TIP)
-        self.dry_toggle.pack(side="left", padx=(p(16), 0))
-        self.dry_lbl = self.dry_toggle  # (old name)
-        self.dry.trace_add("write", lambda *_: self.draw_dry())
+        self.dry = tk.BooleanVar(value=False)  # no switch: dry runs are for the command line (--dry-run)
+        self.dry_lbl = bar  # (old name: the local auto-fix window adds its switch here)
         # Control: how the bot presses. Saved in settings.yaml; used from the next Start.
         ctl = tk.Frame(bar, bg=T.BG)
         ctl.pack(side="left", padx=(p(16), 0))
@@ -207,11 +201,7 @@ class App:
             value.pack(fill="x")
             self.value_labels[label] = value
 
-        # Why the bot stopped: a coral banner with what to do, or a quiet line for a stop you asked for
         self.reason = tk.StringVar(value="")
-        self.stop_banner = ui.Banner(dive)
-        self.reason_lbl = tk.Label(dive, textvariable=self.reason, font=f_hint, bg=T.BG, fg=T.MUTED,
-                                   anchor="w", justify="left", wraplength=p(740))
 
         # Latest activity: the last few things the bot did, in plain words
         self.activity_card = ui.Card(dive, pad=12)
@@ -357,13 +347,6 @@ class App:
     def running(self):
         return bool(self.proc and self.proc.poll() is None)
 
-    def toggle_dry(self):
-        if not self.running():
-            self.dry.set(not self.dry.get())
-
-    def draw_dry(self):
-        self.dry_toggle.set(self.dry.get())
-
     def set_mode(self, mode):
         if self.running():
             self.draw_mode()
@@ -381,8 +364,7 @@ class App:
         self.mode_switch.set(self.mode.capitalize())
 
     def lock_options(self, locked):
-        """Dry run and Control apply at Start: greyed out (with the reason) while running."""
-        self.dry_toggle.set_enabled(not locked, LOCKED)
+        """Control applies at Start: greyed out (with the reason) while running."""
         self.mode_switch.set_enabled(not locked, LOCKED)
 
     def set_status(self, status):
@@ -411,24 +393,11 @@ class App:
         self.pause_banner.pack_forget()
 
     def set_reason(self, text):
-        """Why the bot stopped: what happened and what to do (empty: hide)."""
+        """Why the bot stopped. Not shown on the Dive tab (the pill says "needs a look" for a
+        problem; the Log tab has the details)."""
         self.reason.set(text)
-        self.stop_banner.pack_forget()
-        self.reason_lbl.pack_forget()
-        if not text:
-            return
-        kind, title, help_ = wording.explain_stop(text)
-        if kind == "asked":
-            self.reason.set("Stopped as you asked. Press Start to dive again ♪")
-            self.reason_lbl.pack(fill="x", padx=T.px(T.PAD), pady=(T.px(2), T.px(4)), before=self.activity_card)
-            return
-        self.stopped_by_problem = True
-        actions = [("See the log", lambda: self.show_tab("Log"))]
-        if wording.screenshot_in(text):
-            actions.insert(0, ("Open Screenshots", self.open_unknown))
-        detail = text.split(" — screenshot:")[0]
-        self.stop_banner.show(T.CORAL, "■", title, f"{help_}\nDetails: {detail}", actions)
-        self.stop_banner.pack(fill="x", padx=T.px(T.PAD - T.GLOW_SIZE), before=self.activity_card)
+        if text and wording.explain_stop(text)[0] != "asked":
+            self.stopped_by_problem = True
 
     # ------------------------------------------------------------------ bot process
     def start(self):

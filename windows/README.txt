@@ -17,7 +17,7 @@ Run
    config\settings.yaml).
 2. Open RAMI.exe, put it beside the game (not on top of it: the bot pauses rather
    than click another window), go to any Maze Dive screen and press Start.
-3. Control (the switch beside Dry run; applies at the next Start):
+3. Control (Automatic | Cursor, beside the Stop button; applies at the next Start):
    Automatic - (the default) the bot presses the game by touch: your mouse and
                the window you work in are left alone. If another window covers a
                spot, the game is brought up for that moment without taking the

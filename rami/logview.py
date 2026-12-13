@@ -371,14 +371,14 @@ class LogView(tk.Frame):
     def open_file(self):
         path = self.viewed_path()
         if not path or not path.exists():
-            self.flash("No log file yet — it's made when the bot starts")
+            self.flash("No log file yet")
             return
         open_path(path)
 
     def save_as(self):
         path = self.viewed_path()
         if not path or not path.exists():
-            self.flash("No log file yet — it's made when the bot starts")
+            self.flash("No log file yet")
             return
         dest = filedialog.asksaveasfilename(parent=self, title="Save a copy of this log",
                                             initialfile=path.name, defaultextension=".log",
@@ -396,4 +396,4 @@ class LogView(tk.Frame):
         self.live = []
         self.unseen = 0
         self.render()
-        self.flash("View cleared — the log file still has everything")
+        self.flash("View cleared")

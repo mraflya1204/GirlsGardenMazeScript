@@ -29,7 +29,7 @@ as it was.
 
 Start it from any Maze Dive screen.
 
-**Control** (the switch beside Dry run, or `input_mode` in `config/settings.yaml`; applies at the next Start):
+**Control** (Automatic | Cursor beside the Stop button, or `input_mode` in `config/settings.yaml`; applies at the next Start):
 
 - **Automatic** (the default): the bot presses the game by touch and leaves your mouse alone,
   so you can use the PC meanwhile. The spots it presses must be visible: on Linux the bot pauses
