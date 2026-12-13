@@ -4,6 +4,7 @@
   import Dive from "./pages/Dive.svelte";
   import Log from "./pages/Log.svelte";
   import History from "./pages/History.svelte";
+  import Settings from "./pages/Settings.svelte";
   import logo from "../../assets/logo.png";
 
   const TABS = [["dive", "Dive"], ["log", "Log"], ["history", "History"], ["settings", "Settings"]] as const;
@@ -50,5 +51,5 @@
   {#if app.tab === "dive"}<Dive />
   {:else if app.tab === "log"}<Log />
   {:else if app.tab === "history"}<History />
-  {:else}<main class="screen on"><section class="panel"><span class="ribbon">{app.tab.toUpperCase()}</span></section></main>{/if}
+  {:else}<Settings />{/if}
 </div>

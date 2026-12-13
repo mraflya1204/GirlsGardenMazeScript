@@ -309,7 +309,7 @@ button:focus:not(:focus-visible) { outline: none; }
 .opt { display: flex; align-items: center; gap: 18px; font-size: 19px; }
 .opt .label { min-width: 230px; }
 .list { overflow: auto; display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 0;
-  padding: 12px 16px 18px 12px; margin: -12px -16px -18px -12px; }
+  padding: 12px 16px 14px 12px; margin: -12px -16px -6px -12px; }
 .row { cursor: grab; display: grid; grid-template-columns: 46px 1fr auto; align-items: center; padding: 10px 16px; border-radius: 16px;
   background: var(--panel-solid); border: 2px solid transparent; font-size: 18px; transition: transform .15s; }
 .row:hover, .unit:hover { border-color: var(--panel-edge); transform: translateY(-2px); box-shadow: 0 6px 16px var(--pink-glow); }
@@ -411,3 +411,13 @@ button:focus:not(:focus-visible) { outline: none; }
 .menu { max-height: 60vh; overflow: auto; }
 button.slot { display: block; width: 100%; text-align: left; font: inherit; color: inherit; }
 .seal.live { color: var(--sky); }
+.chipwrap { display: inline-flex; align-items: center; gap: 6px; }
+.tabs .arrow { border: 0; background: none; padding: 0 2px; }
+.tabs .arrow:hover { color: var(--pink); }
+.savebar .note.bad { color: var(--coral); }
+.savebar .undo { border: 0; background: none; padding: 0; }
+.small-btn.danger:hover:not(:disabled) { border-color: var(--coral); color: var(--coral); }
+.stepper button:disabled { opacity: .35; cursor: default; }
+.stepnum { width: 96px; text-align: center; font-family: var(--title); font-weight: 400; font-size: 34px; border: 0; background: none; outline: none; }
+.stepnum:focus { color: var(--pink-deep); }
+.btn.primary:disabled { box-shadow: none; }
