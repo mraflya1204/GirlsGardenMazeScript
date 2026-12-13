@@ -88,7 +88,7 @@ GLOW_ALPHA = 0.16                            # …this strong at its brightest
 SELECT = mix(PINK, SURFACE_LO, 0.35)         # selected text / list rows
 SELECTED_FILL = mix(PINK, BG, 0.2)           # the active tab / filter chip (pink edge, soft-pink text)
 
-# Old names (still used by settings_window.py until it is reworked)
+# Old names (kept so older code and local tools keep working)
 ACCENT, ACCENT_HI = PINK, PINK_HI
 GREEN, RED, AMBER = MINT, CORAL, PEACH
 
