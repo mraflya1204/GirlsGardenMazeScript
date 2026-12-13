@@ -131,6 +131,7 @@ AREA_DIGITS = (1300, 290, 440, 140)       # Maze Dive "START AREA 010"
 AREA_RIGHT = (1812, 352)                  # right arrow: +1 per press
 AREA_STEP = 20                            # default; config/settings.yaml area_step overrides
 MULTIPLIER_VALUE = (1665, 157, 100, 40)   # "x1" / "x10" / "MAX"
+MULTIPLIER_REGION = (1650, 145, 150, 60)  # where the MAX label picture is looked for
 MULTIPLIER_BTN = (1793, 176)              # the cycle button right of the value
 SLOTS = [(896, 329), (1621, 329), (896, 513), (1621, 513), (896, 697), (1621, 697)]
 FINAL_TOTAL_REGION = (960, 490, 190, 85)
@@ -883,7 +884,10 @@ class Bot:
         raise Stop(f"could not switch to the {name} tab", True)
 
     def multiplier(self, img):
-        """'1', '10', 'MAX' or None (unreadable / not shown)."""
+        """'MAX', '1', '10' or None. MAX is recognised by its picture: the tiny "×1" label is
+        often unreadable as text in small windows (e.g. read as 'Ez')."""
+        if v.find(img, "multiplier_max", MULTIPLIER_REGION, 0.8):
+            return "MAX"
         txt = v.ocr(img, MULTIPLIER_VALUE).upper()
         if "MA" in txt or "AX" in txt:
             return "MAX"
@@ -891,16 +895,15 @@ class Bot:
         return digits or None
 
     def multiplier_max(self):
-        """Cycle the Multiplier (x1 -> x10 -> MAX) until it reads MAX."""
+        """Press the cycle button (×1 -> ×10 -> MAX) until MAX shows: at most 3 presses."""
+        if not self.menu_active(self.shop_look(), "type_gear"):
+            log.info("Type Gear didn't open — leaving the Multiplier")  # it only changes there
+            return
         for _ in range(4):
-            img = self.shop_look()
-            m = self.multiplier(img)
+            m = self.multiplier(self.shop_look())
             if m == "MAX":
                 return
-            if m is None:
-                log.info("Multiplier not readable (%r) — leaving it", v.ocr(img, MULTIPLIER_VALUE))
-                return
-            self.click(MULTIPLIER_BTN, "shop", f"Multiplier (x{m})")
+            self.click(MULTIPLIER_BTN, "shop", f"Multiplier (x{m or '?'})")
         log.info("Multiplier didn't reach MAX after 4 presses — leaving it")
 
     def slot_maxed(self, img, i):
