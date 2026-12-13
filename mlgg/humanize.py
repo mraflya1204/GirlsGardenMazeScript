@@ -8,6 +8,7 @@ again aiming closer to the centre each time (see spread_for).
 import random
 
 SPREAD = 12.0         # reference px: how far off a button's centre a first press may land
+FLAT = 2 / 3          # up/down it's 2/3 of that (8 px): the game's buttons are wider than tall
 
 
 def spread_for(attempt: int) -> float:
@@ -18,17 +19,19 @@ def spread_for(attempt: int) -> float:
 
 def spot(x, y, spread=SPREAD):
     """The point a finger actually lands on: around (x, y), most often within half the spread,
-    never further than the spread."""
+    never further than the spread sideways (FLAT of it up or down)."""
     if spread <= 0:
         return x, y
+    sy = spread * FLAT
     dx = max(-spread, min(spread, random.gauss(0, spread / 2.2)))
-    dy = max(-spread, min(spread, random.gauss(0, spread / 2.2)))
+    dy = max(-sy, min(sy, random.gauss(0, sy / 2.2)))
     return x + dx, y + dy
 
 
 def hold():
-    """How long a tap stays down (s): a quick tap is 60-120 ms."""
-    return random.uniform(0.06, 0.12)
+    """How long a tap stays down (s): 90-160 ms, a person's tap. (60 ms ones were sometimes
+    missed while the game was minimised in gamescope, where it draws fewer frames.)"""
+    return random.uniform(0.09, 0.16)
 
 
 def gap(lo=0.008, hi=0.02):
