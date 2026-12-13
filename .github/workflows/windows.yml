@@ -27,6 +27,15 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
+      - uses: actions/setup-node@v4  # the window (app/): Svelte, built by Vite
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: app/package-lock.json
+      - uses: dtolnay/rust-toolchain@stable  # the window's native side (Tauri)
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: app/src-tauri
       - name: Install Tesseract OCR (bundled into the zip)
         run: choco install tesseract --no-progress -y
       - name: Version (the tag for releases; other builds are "dev")

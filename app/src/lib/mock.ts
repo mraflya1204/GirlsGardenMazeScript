@@ -52,6 +52,8 @@ const PAST: [string, string, number, number, string, string | null][] = [
 ];
 const fileOf = (start: string) => start.replace(" ", "_").replaceAll(":", "-") + ".log";
 
+let progressCb: ((done: number, total: number) => void) | undefined;
+
 export function mockBackend(): Backend {
   const q = new URLSearchParams(location.search);
   const speed = +(q.get("speed") || 700);
@@ -128,6 +130,14 @@ export function mockBackend(): Backend {
     openFolder: async () => {},
     openLog: async () => {},
     saveLogAs: async () => true,
+    // ?update=1: a newer release is out; ?update=fail: installing it fails halfway
+    updateCheck: async () => (q.get("update") ? { tag: "v1.2.0", size: 90_000_000 } : null),
+    updateInstall: async () => {
+      for (let done = 0; done <= 90; done += 15) { progressCb?.(done * 1e6, 90e6); await new Promise((r) => setTimeout(r, 300)); }
+      if (q.get("update") === "fail") throw "the download doesn't match the release's checksum, so it wasn't installed";
+    },
+    onUpdateProgress: (cb) => { progressCb = cb; },
+    ask: async (message) => window.confirm(message),
   };
   if (q.get("autostart")) setTimeout(() => b.start(), 300);
   return b;

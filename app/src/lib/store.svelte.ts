@@ -34,10 +34,34 @@ class AppState {
     backend.info().then((i) => { this.version = i.version; });
     this.reloadConfig();
     backend.running().then((r) => { if (r) this.status = "running"; });
+    backend.onUpdateProgress((done, total) => { if (this.update) this.update.pct = total ? Math.floor((done / total) * 100) : 0; });
+  }
+
+  // ---- updates: a newer release shows as a button in the header
+  update = $state<{ tag: string; busy: boolean; pct: number; error: string } | null>(null);
+  private checkedUpdates = false;
+  async checkUpdates() {
+    if (this.checkedUpdates || !this.config?.check_updates) return;
+    this.checkedUpdates = true;
+    try {
+      const r = await backend.updateCheck();
+      if (r) this.update = { tag: r.tag, busy: false, pct: 0, error: "" };
+    } catch { /* offline or GitHub unreachable: try again next time */ }
+  }
+  async installUpdate() {
+    const u = this.update;
+    if (!u || u.busy) return;
+    if (this.running) { u.error = "Stop the bot first"; return; }
+    const ok = await backend.ask(`Update to ${u.tag}? R.A.M.I. closes, updates and opens again. Your settings and logs stay.`, "Update R.A.M.I.", "Update");
+    if (!ok) return;
+    u.busy = true; u.error = ""; u.pct = 0;
+    try { await backend.updateInstall(); }
+    catch (err) { u.error = String(err); }
+    finally { u.busy = false; }
   }
 
   async reloadConfig() {
-    try { this.config = await backend.getConfig(); } catch (err) { this.say({ text: `Couldn't read the settings: ${err}`, kao: "(・_・;)" }); }
+    try { this.config = await backend.getConfig(); this.checkUpdates(); } catch (err) { this.say({ text: `Couldn't read the settings: ${err}`, kao: "(・_・;)" }); }
   }
 
   get running() { return this.status === "running" || this.status === "paused" || this.status === "stopping"; }

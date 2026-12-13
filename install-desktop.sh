@@ -19,7 +19,7 @@ Exec="$here/gui.sh"
 Icon=rami
 Terminal=false
 Categories=Game;
-StartupWMClass=Rami
+StartupWMClass=rami
 DESKTOP
 command -v update-desktop-database >/dev/null && update-desktop-database "$data/applications" 2>/dev/null
 echo "Added: $data/applications/rami.desktop"

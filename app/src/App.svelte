@@ -44,6 +44,12 @@
       {/each}
     </nav>
     <div class="spacer"></div>
+    {#if app.update}
+      {@const u = app.update}
+      <button class="pill update" class:bad={!!u.error} disabled={u.busy} onclick={() => app.installUpdate()}
+        title={u.error ? `Not updated: ${u.error}. Click to try again` : u.busy ? "Downloading" : `${u.tag} is out: click to update`}>
+        <span class="spark">✧</span><span>{u.busy ? `Updating ${u.pct}%` : u.error ? "Update failed" : `Update ${u.tag}`}</span></button>
+    {/if}
     <span class="pill {PILL[app.status]}"><span class="dot"></span><span>{STATUS_TEXT[app.status]}</span></span>
     <button class="icon-btn" title="Light / dark" onclick={() => (theme = theme === "light" ? "dark" : "light")}>{theme === "light" ? "☾" : "☀"}</button>
   </header>

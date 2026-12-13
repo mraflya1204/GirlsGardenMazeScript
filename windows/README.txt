@@ -5,6 +5,10 @@ A Maze Dive bot for Muv-Luv Girls Garden X: plays Maze Dive on its own, run afte
 
 Needs
 -----
+Windows 10 or 11 with Microsoft Edge WebView2 (already part of Windows 11 and of an
+up-to-date Windows 10; otherwise get the "Evergreen Bootstrapper" from
+https://developer.microsoft.com/microsoft-edge/webview2/).
+
 Tesseract OCR (reads relic and helper names). If there is no "tesseract" folder next
 to RAMI.exe, install it from https://github.com/UB-Mannheim/tesseract/wiki into the
 default folder (C:\Program Files\Tesseract-OCR); R.A.M.I. finds it there.
@@ -25,14 +29,16 @@ Run
                can't work, or stops working, the log says so and the cursor is used.
    Cursor    - the bot moves the real mouse pointer: don't use the mouse meanwhile.
 
-Stop: the Stop button, End while the game is the active window, or stop.bat.
+Stop: the Stop button, End (or the key set in Settings) while the game is the active
+window, or stop.bat.
 
-Settings (relics, shop, support units, floor step): the Settings button, or the
-files in config\. Changes apply from the next Start.
+Settings (relics, shop, support units, floor step): the Settings tab, or the files
+in config\. Changes apply from the next Start.
 
-Logs: one file per session in logs\ (named by start time; the newest 50 are kept). Screens the bot didn't know: unknown\ (the Screenshots link).
+Logs: one file per session in logs\ (named by start time; the newest 50 are kept),
+shown in the Log and History tabs. Screens the bot didn't know: unknown\.
 
-Updates: when a newer version is on GitHub, R.A.M.I. shows "Update to vX" at the top.
+Updates: when a newer version is on GitHub, R.A.M.I. shows "Update vX" at the top.
 Click it (with the bot stopped): R.A.M.I. downloads it, checks it, closes, installs it
 and opens again. Your config\, logs\ and unknown\ are kept, and the downloaded zip
 is deleted. Turn the check off with check_updates: false in config\settings.yaml.

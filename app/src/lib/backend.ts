@@ -39,6 +39,7 @@ export interface SessionInfo {
   picture: boolean;
 }
 export interface AppInfo { version: string; root: string; platform: string }
+export interface Release { tag: string; size: number }
 
 export interface Backend {
   info(): Promise<AppInfo>;
@@ -58,6 +59,12 @@ export interface Backend {
   openFolder(which: "logs" | "unknown"): Promise<void>;
   openLog(name: string): Promise<void>;
   saveLogAs(name: string): Promise<boolean>;
+  /** A newer release (Windows release builds only), else null. */
+  updateCheck(): Promise<Release | null>;
+  /** Download it and close; the update script reopens R.A.M.I. */
+  updateInstall(): Promise<void>;
+  onUpdateProgress(cb: (done: number, total: number) => void): void;
+  ask(message: string, title: string, ok: string): Promise<boolean>;
 }
 
 const inTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
@@ -86,6 +93,13 @@ async function tauriBackend(): Promise<Backend> {
       if (!dest) return false;
       await invoke("save_log_as", { name, dest });
       return true;
+    },
+    updateCheck: () => invoke("update_check"),
+    updateInstall: () => invoke("update_install"),
+    onUpdateProgress: (cb) => void listen<{ progress: number; total: number }>("update-progress", (e) => cb(e.payload.progress, e.payload.total)),
+    ask: async (message, title, ok) => {
+      const { ask } = await import("@tauri-apps/plugin-dialog");
+      return ask(message, { title, kind: "info", okLabel: ok, cancelLabel: "Later" });
     },
   };
 }

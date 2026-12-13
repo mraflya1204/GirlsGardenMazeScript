@@ -192,7 +192,7 @@ struct AppInfo {
 #[tauri::command]
 fn app_info(st: State<Rami>) -> AppInfo {
     AppInfo {
-        version: option_env!("RAMI_VERSION").unwrap_or("dev").to_string(),
+        version: version().to_string(),
         root: st.root.display().to_string(),
         platform: std::env::consts::OS.to_string(),
     }
@@ -366,6 +366,90 @@ fn config_set(st: State<Rami>, values: serde_json::Value) -> Result<(), String> 
     }
 }
 
+// ------------------------------------------------------------------ updates (Windows release only)
+fn version() -> &'static str {
+    option_env!("RAMI_VERSION").unwrap_or("dev")
+}
+
+/// The newer release, if there is one ({"tag", ...}). Only release builds look: a "dev" build
+/// would otherwise "update" to the latest release, whatever it is.
+#[tauri::command(async)]
+fn update_check(st: State<Rami>) -> Result<serde_json::Value, String> {
+    if !cfg!(windows) || version() == "dev" {
+        return Ok(serde_json::Value::Null);
+    }
+    let out = bot_command(&st.root, &["update", "check"]).stdin(Stdio::null()).output().map_err(|e| e.to_string())?;
+    let value: serde_json::Value = serde_json::from_slice(&out.stdout)
+        .map_err(|_| format!("the bot program didn't answer ({})", String::from_utf8_lossy(&out.stderr).trim()))?;
+    match value.get("error") {
+        Some(err) => Err(err.as_str().unwrap_or("error").to_string()),
+        None => Ok(value),
+    }
+}
+
+/// Download and unpack the update (passing "update-progress" events on), start the script
+/// that swaps the files, and close: the script waits for this window and reopens it.
+#[tauri::command(async)]
+fn update_install<R: Runtime>(app: AppHandle<R>, st: State<Rami>) -> Result<(), String> {
+    if st.bot.lock().unwrap().child.is_some() {
+        return Err("Stop the bot first".into());
+    }
+    let mut child = bot_command(&st.root, &["update", "install"])
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| e.to_string())?;
+    let mut result: Result<(), String> = Err("the update stopped before it was ready".into());
+    for line in BufReader::new(child.stdout.take().unwrap()).lines().map_while(Result::ok) {
+        let Ok(v) = serde_json::from_str::<serde_json::Value>(&line) else { continue };
+        if let Some(err) = v.get("error") {
+            result = Err(err.as_str().unwrap_or("error").to_string());
+        } else if v.get("ok").is_some() {
+            result = Ok(());
+        } else {
+            let _ = app.emit("update-progress", v);
+        }
+    }
+    let _ = child.wait();
+    if result.is_ok() {
+        app.exit(0);
+    }
+    result
+}
+
+/// After the bridge update from MLGG (v1.0.9 and older), the old updater starts MLGG.exe: a
+/// copy of this window. As MLGG.exe, start RAMI.exe instead and return true (the caller
+/// quits). As RAMI.exe, delete the old names once they've closed.
+#[cfg(windows)]
+fn finish_legacy() -> bool {
+    const LEGACY: [&str; 2] = ["MLGG.exe", "mlgg-bot.exe"];
+    let Ok(me) = std::env::current_exe() else { return false };
+    let Some(dir) = me.parent().map(Path::to_path_buf) else { return false };
+    let name = me.file_name().map(|n| n.to_string_lossy().to_lowercase()).unwrap_or_default();
+    if name == "mlgg.exe" && dir.join("RAMI.exe").exists() {
+        return Command::new(dir.join("RAMI.exe")).current_dir(&dir).spawn().is_ok();
+    }
+    if name == "rami.exe" {
+        let old: Vec<PathBuf> = LEGACY.iter().map(|n| dir.join(n)).filter(|p| p.exists()).collect();
+        if !old.is_empty() {
+            thread::spawn(move || {
+                for _ in 0..30 {
+                    // the MLGG.exe that started this one may still be closing
+                    for f in &old {
+                        let _ = fs::remove_file(f);
+                    }
+                    if old.iter().all(|f| !f.exists()) {
+                        return;
+                    }
+                    thread::sleep(Duration::from_secs(1));
+                }
+            });
+        }
+    }
+    false
+}
+
 #[tauri::command(async)]
 fn list_sessions(st: State<Rami>) -> Vec<SessionInfo> {
     let mut out: Vec<SessionInfo> = fs::read_dir(st.root.join("logs"))
@@ -473,6 +557,10 @@ fn watch_frames<R: Runtime>(app: AppHandle<R>, root: PathBuf, state: Arc<Mutex<B
 }
 
 pub fn run() {
+    #[cfg(windows)]
+    if finish_legacy() {
+        return;
+    }
     tauri::Builder::default()
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_opener::init())
@@ -523,7 +611,9 @@ pub fn run() {
             session_picture,
             open_folder,
             open_log,
-            save_log_as
+            save_log_as,
+            update_check,
+            update_install
         ])
         .run(tauri::generate_context!())
         .expect("error while running R.A.M.I.");

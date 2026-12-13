@@ -4,6 +4,7 @@
   prepare()  download its RAMI-<tag>.zip, check it against the release's
              RAMI-<tag>.zip.sha256, unpack it, delete the zip, write the update script
   launch()   start that script; the caller then closes R.A.M.I.
+  cli()      the same for the window:  rami-bot.exe update check | install  (JSON lines)
 
 The script (a .bat in APP_DIR/_update) waits for R.A.M.I. to close, replaces the program files
 (RAMI.exe, rami-bot.exe, _internal/, tesseract/, README.txt, stop.bat) and keeps config/,
@@ -13,7 +14,7 @@ Moving from MLGG (v1.0.9 and older): those versions only look for MLGG-windows.z
 MLGG.exe inside, so the release workflow also uploads a "bridge" MLGG-windows.zip: this same
 build plus MLGG.exe / mlgg-bot.exe (copies of RAMI.exe / rami-bot.exe). The old updater
 installs it and starts MLGG.exe; that copy starts RAMI.exe and quits, and RAMI.exe deletes
-the two old names (finish_legacy()).
+the two old names (the window does this, in app/src-tauri).
 """
 import hashlib
 import json
@@ -21,7 +22,6 @@ import re
 import shutil
 import subprocess
 import sys
-import threading
 import time
 import urllib.request
 import zipfile
@@ -179,33 +179,40 @@ def clean_leftovers():
     shutil.rmtree(UPDATE_DIR, ignore_errors=True)
 
 
-def finish_legacy():
-    """After the bridge update from MLGG: running as MLGG.exe means the old updater just
-    installed R.A.M.I. and started the old name. Start RAMI.exe instead and return True (the
-    caller quits). Running as RAMI.exe: delete MLGG.exe / mlgg-bot.exe once they have closed.
-    Shortcuts to MLGG.exe stop working then: point them at RAMI.exe."""
-    if not FROZEN:
-        return False
-    me = Path(sys.executable).name.lower()
-    if me == LEGACY_EXES[0].lower() and (APP_DIR / GUI_EXE).exists():
-        subprocess.Popen([str(APP_DIR / GUI_EXE)], cwd=str(APP_DIR))
-        return True
-    old = [APP_DIR / n for n in LEGACY_EXES if (APP_DIR / n).exists()]
-    if old and me == GUI_EXE.lower():
-        def remove():
-            for _ in range(30):  # the MLGG.exe that started us may still be closing
-                for f in old:
-                    try:
-                        f.unlink(missing_ok=True)
-                    except OSError:
-                        pass
-                if not any(f.exists() for f in old):
-                    return
-                time.sleep(1)
-        threading.Thread(target=remove, daemon=True).start()
-    return False
-
-
 def available():
     """Updating only makes sense for the Windows exe."""
     return FROZEN
+
+
+def cli(args):
+    """For the window. Prints JSON, one object per line; returns the exit code.
+      update check     the newer release ({"tag", ...}) or null; also clears update leftovers
+      update install   download and unpack it ({"progress": done, "total": n} lines), start
+                       the swap script and print {"ok": true}: the window must close now
+    """
+    def out(obj):
+        print(json.dumps(obj), flush=True)
+    try:
+        if args == ["check"]:
+            clean_leftovers()
+            out(check() if available() else None)
+        elif args == ["install"]:
+            if not available():
+                raise RuntimeError("only the Windows version updates itself")
+            release = check()
+            if not release:
+                raise RuntimeError("there is no newer version")
+            last = [0.0]
+            def progress(done, total):
+                if time.monotonic() - last[0] > .25 or done == total:
+                    last[0] = time.monotonic()
+                    out({"progress": done, "total": total})
+            prepare(release, progress)
+            launch()
+            out({"ok": True, "tag": release["tag"]})
+        else:
+            raise RuntimeError("usage: update check | update install")
+        return 0
+    except Exception as err:  # noqa: BLE001  (shown in the window as it is)
+        out({"error": str(err) or type(err).__name__})
+        return 1

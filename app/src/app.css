@@ -478,3 +478,8 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 .pagewrap > section > .page, .support { min-height: 0; }
 .support .form { overflow: auto; min-height: 0; }
 .form .acts { flex-wrap: wrap; }
+.pill.update { cursor: pointer; color: var(--lav); border-color: currentColor; background: var(--panel-solid); font: inherit; }
+.pill.update:hover:not(:disabled) { transform: translateY(-2px); }
+.pill.update:disabled { cursor: progress; }
+.pill.update.bad { color: var(--coral); }
+.pill.update .spark { font-family: var(--symbols); animation: blink 1.6s steps(2) infinite; }
