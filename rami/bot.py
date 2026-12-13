@@ -129,6 +129,7 @@ TYPE_TABS = {"Physical": (412, "gear_tab_physical_active"),   # same tabs in Typ
              "EN": (625, "gear_tab_en_active"),
              "Agile": (838, "gear_tab_agile_active")}
 MENU_SLOTS = {"type_gear": 4, "artifacts": 5, "mining": 3}      # items per tab
+MINING_ITEMS = ("Funds", "Training Report", "Technical Report")  # Mining's items, in slot order
 TAB_Y = 173
 AREA_DIGITS = (1300, 290, 440, 140)       # Maze Dive "START AREA 010"
 AREA_RIGHT = (1812, 352)                  # right arrow: +1 per press
@@ -949,14 +950,15 @@ class Bot:
                                                     whitelist="Lv0123456789/"))
         return bool(lv) and int(lv.group(1)) >= int(lv.group(2))
 
-    def upgrade_menu(self, key, n_slots, tabs=()):
-        """Type Gear / Artifacts / Mining: press Use or level-up on each item in order.
+    def upgrade_menu(self, key, n_slots, tabs=(), slots=None):
+        """Type Gear / Artifacts / Mining: press Use or level-up on each item in order
+        (`slots`: which items and in what order, default all, first to last).
         Sets self.not_maxed if any item isn't maxed. Returns False once the Ore is gone."""
         self.open_menu(key)
         for tab in (tabs or [None]):
             if tab:
                 self.open_type_tab(tab, *TYPE_TABS[tab])
-            for i in range(n_slots):
+            for i in (range(n_slots) if slots is None else slots):
                 for _ in range(30):  # a gear can need many presses (max is Lv10 or Lv20)
                     img = self.shop_look()
                     if self.slot_maxed(img, i):
@@ -981,7 +983,8 @@ class Bot:
     def on_shop(self, img):
         if self.dry:
             log.info("[dry-run] shop: ore=%s — would run %s → Done", self.ore(img),
-                     " → ".join(f"{s['menu']} ({', '.join(s['tabs'])})" if s.get("tabs") else s["menu"]
+                     " → ".join(f"{s['menu']} ({', '.join(s['tabs'])})" if s.get("tabs") else
+                                f"{s['menu']} ({', '.join(MINING_ITEMS[i] for i in s['slots'])})" if s.get("slots") else s["menu"]
                                 for s in self.s["shop_order"]))
             return True
         if self.just_left_shop():
@@ -1001,7 +1004,8 @@ class Bot:
         # Daily is skipped (user's choice).
         # Order from config/shop_priority.yaml. Stops early once the Ore is gone;
         # with no Ore at all, straight to Done.
-        if ore != 0 and (all(self.upgrade_menu(step["menu"], MENU_SLOTS[step["menu"]], step.get("tabs", ()))
+        if ore != 0 and (all(self.upgrade_menu(step["menu"], MENU_SLOTS[step["menu"]], step.get("tabs", ()),
+                                               step.get("slots"))
                 for step in self.s["shop_order"])
                 and not self.not_maxed):
             log.info("every Tune-up item is maxed — the start area will be raised by %d",
@@ -1211,10 +1215,25 @@ def load_shop_order():
         for tab in list(tabs) + list(skip):
             if tab not in TYPE_TABS:
                 raise ValueError(f"shop_priority.yaml: unknown tab {tab!r} (use {', '.join(TYPE_TABS)})")
+        items = step.get("items") or []
+        skip_items = step.get("skip_items") or []
+        if (items or skip_items) and menu != "mining":
+            raise ValueError(f"shop_priority.yaml: items / skip_items are for mining only, not {menu}")
+        for item in list(items) + list(skip_items):
+            if item not in MINING_ITEMS:
+                raise ValueError(f"shop_priority.yaml: unknown mining item {item!r} (use {', '.join(MINING_ITEMS)})")
         if step.get("enabled", True) is False:
             continue  # this menu is switched off
         tabs = [tab for tab in tabs if tab not in skip]
         if menu != "mining" and not tabs:
             continue  # every tab switched off
-        active.append({"menu": menu, **({"tabs": tabs} if tabs else {})})
+        extra = {}
+        if menu == "mining" and (items or skip_items):
+            # the order given first, then any item left out of it, minus the skipped ones
+            order = list(dict.fromkeys(list(items) + list(MINING_ITEMS)))
+            slots = [MINING_ITEMS.index(item) for item in order if item not in skip_items]
+            if not slots:
+                continue  # every item switched off
+            extra["slots"] = slots
+        active.append({"menu": menu, **({"tabs": tabs} if tabs else {}), **extra})
     return active

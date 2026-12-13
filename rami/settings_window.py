@@ -78,11 +78,14 @@ def read_shop():
         tabs = list(step.get("tabs") or [])
         rows.append({"menu": menu, "enabled": step.get("enabled", True) is not False,
                      "tabs": tabs + [t for t in TABS if t not in tabs] if menu != "mining" else [],
-                     "skip": set(step.get("skip_tabs") or [])})
+                     "skip": set(step.get("skip_tabs") or []),
+                     # mining's item order / skips: kept as they are (edited in the file)
+                     "items": list(step.get("items") or []), "skip_items": list(step.get("skip_items") or [])})
     for menu in MENUS:  # a menu missing from the file is shown, switched off
         if menu not in [r["menu"] for r in rows]:
             rows.append({"menu": menu, "enabled": False,
-                         "tabs": list(TABS) if menu != "mining" else [], "skip": set()})
+                         "tabs": list(TABS) if menu != "mining" else [], "skip": set(),
+                         "items": [], "skip_items": []})
     return rows
 
 
@@ -96,6 +99,10 @@ def write_shop(rows):
             skip = [t for t in r["tabs"] if t in r["skip"]]
             if skip:
                 out.append(f"    skip_tabs: [{', '.join(skip)}]")
+        if r.get("items"):
+            out.append(f"    items: [{', '.join(r['items'])}]")
+        if r.get("skip_items"):
+            out.append(f"    skip_items: [{', '.join(r['skip_items'])}]")
         if not r["enabled"]:
             out.append("    enabled: false")
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
