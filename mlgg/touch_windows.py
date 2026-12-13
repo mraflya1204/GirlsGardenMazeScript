@@ -12,12 +12,16 @@ When another window covers the spot, the game is brought up for the moment of th
 taking the focus (if Windows refuses, it is made "always on top" for that moment) and put back
 after. If even that doesn't clear the spot, the press isn't made and the bot waits.
 If the anchor ever misses its finger, the cursor and focus are put back where they were.
+Each press varies a little like a person's finger (humanize.py).
 """
 import atexit
 import ctypes
+import random
 import threading
 import time
 from ctypes import wintypes as wt
+
+from . import humanize as hz
 
 user32 = ctypes.WinDLL("user32", use_last_error=True)
 kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
@@ -131,7 +135,7 @@ def _above(game):
     return None
 
 
-def _finger(pid, x, y, flags, r=3):
+def _finger(pid, x, y, flags, r=3, pressure=32000):
     c = POINTER_TOUCH_INFO()
     c.pointerInfo.pointerType = PT_TOUCH
     c.pointerInfo.pointerId = pid
@@ -139,7 +143,7 @@ def _finger(pid, x, y, flags, r=3):
     c.pointerInfo.pointerFlags = flags
     c.touchMask = 1 | 2 | 4  # contact area, orientation, pressure
     c.orientation = 90
-    c.pressure = 32000
+    c.pressure = pressure
     c.rcContact = wt.RECT(x - r, y - r, x + r, y + r)
     return c
 
@@ -254,7 +258,7 @@ class TouchPad:
             user32.SetWindowPos(game, above, 0, 0, 0, 0, KEEP)
 
     # ---------- a press
-    def press(self, game, x, y, game_rect, verify=None, hold=0.08):
+    def press(self, game, x, y, game_rect, verify=None):
         """Touch screen point (x, y) on the game. True if pressed, False if another window covers
         it (not pressed), None if verify() says the screen changed (not pressed)."""
         with self._lock:
@@ -279,16 +283,24 @@ class TouchPad:
                 focus = user32.GetForegroundWindow()
                 before = self.downs
                 fx, fy = anchor
+                # The game's finger varies like a person's: where it lands (a pixel or two off),
+                # its tip size, pressure, timing and a wobble while held. The anchor's finger stays
+                # small and exact so it never strays off the 8 px anchor window.
+                gx, gy = (round(v) for v in hz.spot(x, y))
+                r, p = hz.tip(), hz.pressure(26000, 34000)
                 self._inject(_finger(0, fx, fy, PRESSED, 1))
-                time.sleep(0.012)
-                self._inject(_finger(0, fx, fy, HELD, 1), _finger(1, x, y, PRESSED))
-                time.sleep(0.012)
-                self._inject(_finger(0, fx, fy, F_UP, 1), _finger(1, x, y, HELD))
-                end = time.time() + hold
+                time.sleep(hz.gap())
+                self._inject(_finger(0, fx, fy, HELD, 1), _finger(1, gx, gy, PRESSED, r, p))
+                time.sleep(hz.gap(0.01, 0.016))
+                self._inject(_finger(0, fx, fy, F_UP, 1), _finger(1, gx, gy, HELD, r, p))
+                end = time.time() + hz.hold()
                 while time.time() < end:
-                    time.sleep(0.03)
-                    self._inject(_finger(1, x, y, HELD))
-                self._inject(_finger(1, x, y, F_UP))
+                    time.sleep(random.uniform(0.02, 0.035))
+                    if random.random() < 0.3:
+                        gx, gy = hz.drift(gx, gy)
+                    p = max(20000, min(36000, p + random.randint(-1500, 1500)))
+                    self._inject(_finger(1, gx, gy, HELD, r, p))
+                self._inject(_finger(1, gx, gy, F_UP, r, p))
                 self._check(before, cur, focus)
                 return True
             finally:

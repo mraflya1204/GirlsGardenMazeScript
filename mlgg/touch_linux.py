@@ -15,12 +15,15 @@ Only positions and window ids are compared; window titles aren't logged or kept.
 """
 import json
 import os
+import random
 import subprocess
 import tempfile
 import time
 import uuid
 
 from evdev import AbsInfo, UInput, ecodes as e
+
+from . import humanize as hz
 
 ABS_MAX = 32767
 DEVICE_NAME = "mlgg-virtual-touchscreen"
@@ -143,7 +146,10 @@ out = {{cursor: [cur.x, cur.y]}};""")
                           (e.ABS_MT_SLOT, AbsInfo(0, 0, 9, 0, 0, 0)),
                           (e.ABS_MT_TRACKING_ID, AbsInfo(0, 0, 65535, 0, 0, 0)),
                           (e.ABS_MT_POSITION_X, AbsInfo(0, 0, ABS_MAX, 0, 0, 10)),
-                          (e.ABS_MT_POSITION_Y, AbsInfo(0, 0, ABS_MAX, 0, 0, 10))]}
+                          (e.ABS_MT_POSITION_Y, AbsInfo(0, 0, ABS_MAX, 0, 0, 10)),
+                          (e.ABS_MT_PRESSURE, AbsInfo(0, 0, 255, 0, 0, 0)),
+                          (e.ABS_MT_TOUCH_MAJOR, AbsInfo(0, 0, 255, 0, 0, 0)),
+                          (e.ABS_MT_TOUCH_MINOR, AbsInfo(0, 0, 255, 0, 0, 0))]}
         self.ui = UInput(cap, name=DEVICE_NAME, input_props=[e.INPUT_PROP_DIRECT])
         # an absolute pointer, only to put the mouse pointer back where it was after a press
         self.pointer = UInput({e.EV_KEY: [e.BTN_LEFT],
@@ -196,25 +202,46 @@ out = {w: w, h: h};""")
                 dev.close()
         self.ui = self.pointer = None
 
-    def tap(self, sx: float, sy: float, hold: float = 0.09):
-        """One finger down at screen (sx, sy), held a moment, up."""
+    def tap(self, sx: float, sy: float):
+        """One finger down near screen (sx, sy), held a moment, up. Like a person's finger it lands
+        a pixel or two off, with its own size and pressure, wobbles a little and lifts after a
+        slightly different time each press (humanize.py)."""
         o = self.output
-        X = round(min(max((sx - o["x"]) / max(o["w"] - 1, 1), 0), 1) * ABS_MAX)
-        Y = round(min(max((sy - o["y"]) / max(o["h"] - 1, 1), 0), 1) * ABS_MAX)
+
+        def to_abs(px, py):
+            return (round(min(max((px - o["x"]) / max(o["w"] - 1, 1), 0), 1) * ABS_MAX),
+                    round(min(max((py - o["y"]) / max(o["h"] - 1, 1), 0), 1) * ABS_MAX))
+
+        px, py = hz.spot(sx, sy)
+        X, Y = to_abs(px, py)
+        major = hz.tip() * 9 + random.randint(-4, 4)          # contact size, abstract units
+        minor = max(8, major - random.randint(2, 10))
+        pressure = random.randint(70, 140)
         w = self.ui.write
         tid = int(time.time() * 1000) % 60000 + 1
         w(e.EV_ABS, e.ABS_MT_SLOT, 0)
         w(e.EV_ABS, e.ABS_MT_TRACKING_ID, tid)
         w(e.EV_ABS, e.ABS_MT_POSITION_X, X)
         w(e.EV_ABS, e.ABS_MT_POSITION_Y, Y)
+        w(e.EV_ABS, e.ABS_MT_TOUCH_MAJOR, major)
+        w(e.EV_ABS, e.ABS_MT_TOUCH_MINOR, minor)
+        w(e.EV_ABS, e.ABS_MT_PRESSURE, pressure)
         w(e.EV_KEY, e.BTN_TOUCH, 1)
         w(e.EV_ABS, e.ABS_X, X)
         w(e.EV_ABS, e.ABS_Y, Y)
         self.ui.syn()
-        end = time.time() + hold
-        while time.time() < end:  # a resting finger
-            time.sleep(0.03)
-            w(e.EV_ABS, e.ABS_MT_POSITION_X, X)
+        end = time.time() + hz.hold()
+        while time.time() < end:  # a resting finger: pressure and position wobble a little
+            time.sleep(random.uniform(0.02, 0.035))
+            if random.random() < 0.3:
+                px, py = hz.drift(px, py)
+                X, Y = to_abs(px, py)
+                w(e.EV_ABS, e.ABS_MT_POSITION_X, X)
+                w(e.EV_ABS, e.ABS_MT_POSITION_Y, Y)
+                w(e.EV_ABS, e.ABS_X, X)
+                w(e.EV_ABS, e.ABS_Y, Y)
+            pressure = max(40, min(200, pressure + random.randint(-12, 12)))
+            w(e.EV_ABS, e.ABS_MT_PRESSURE, pressure)
             self.ui.syn()
         w(e.EV_ABS, e.ABS_MT_TRACKING_ID, -1)
         w(e.EV_KEY, e.BTN_TOUCH, 0)
@@ -235,7 +262,7 @@ out = {w: w, h: h};""")
         give_back = info.get("active") if not info.get("game_active") else None
         time.sleep(0.15)
         now = self.after_press(give_back)
-        moved = before and abs(before[0] - sx) + abs(before[1] - sy) > 4
-        if moved and abs(now[0] - sx) <= 4 and abs(now[1] - sy) <= 4:
+        moved = before and abs(before[0] - sx) + abs(before[1] - sy) > 8
+        if moved and abs(now[0] - sx) <= 8 and abs(now[1] - sy) <= 8:
             self.put_pointer(*before)  # the game pulled the pointer to the press: put it back
         return True

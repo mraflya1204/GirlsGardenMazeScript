@@ -10,6 +10,7 @@ pictures come from gamescope's video stream and presses go into gamescope's X se
 (gamescope_linux.py), so the desktop's mouse and windows are never touched.
 """
 import os
+import random
 import subprocess
 import threading
 import time
@@ -21,6 +22,7 @@ from Xlib import X, XK, display
 from Xlib.ext import xtest
 
 from . import gamescope_linux as gs
+from . import humanize as hz
 
 # All coordinates in this project are in "reference space": the game window at 1920x1002,
 # which is the size every screenshot in reference/ and templates/ was taken at.
@@ -242,17 +244,20 @@ class Game:
 
     def _click_gamescope(self, sx, sy, verify):
         """Click inside gamescope's own X server with XTest (nothing else lives there, so
-        nothing can cover the game)."""
-        for dx in (-20, -10, 0):  # Unity only registers the press after the pointer hovered it
-            xtest.fake_input(self.dpy, X.MotionNotify, x=max(sx + dx, 0), y=sy)
+        nothing can cover the game). Like a hand: the pointer comes in from a slightly different
+        side each time, lands a pixel or two off and is held a slightly different time."""
+        tx, ty = (round(v) for v in hz.spot(sx, sy))
+        ox, oy = random.randint(-30, -12) * random.choice((1, -1)), random.randint(-8, 8)
+        for f in (1.0, 0.45, 0.0):  # Unity only registers the press after the pointer hovered it
+            xtest.fake_input(self.dpy, X.MotionNotify, x=max(round(tx + ox * f), 0), y=max(round(ty + oy * f), 0))
             self.dpy.sync()
-            time.sleep(0.08)
-        time.sleep(0.3)
+            time.sleep(random.uniform(0.06, 0.1))
+        time.sleep(random.uniform(0.25, 0.4))
         if verify and not verify():
             return None
         xtest.fake_input(self.dpy, X.ButtonPress, 1)
         self.dpy.sync()
-        time.sleep(0.12)
+        time.sleep(hz.hold())
         xtest.fake_input(self.dpy, X.ButtonRelease, 1)
         self.dpy.sync()
         self.pressed_at = time.time()
