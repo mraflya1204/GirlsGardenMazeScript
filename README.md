@@ -1,4 +1,4 @@
-# R.A.M.I. — Routine Automation & Maze Intelligence
+# R.A.M.I. (Routine Automation & Maze Intelligence)
 
 A Maze Dive bot for Muv-Luv Girls Garden X: plays Maze Dive on its own, run after run, until you
 press the stop key.
@@ -56,7 +56,7 @@ off with `fit_game_window: false`), Tesseract OCR, and `stop.bat`. Config, logs 
 
 **Releases and updates:** push a version tag (`git tag v1.1 && git push origin v1.1`) and the
 workflow publishes a release with the zip and its SHA-256 checksum. Builds from a tag know their
-version; `RAMI.exe` checks the latest release when it opens and offers **Update to vX** — it
+version; `RAMI.exe` checks the latest release when it opens and offers **Update to vX**: it
 downloads the zip, checks it against the checksum, deletes it once unpacked, closes, swaps the
 program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`rami/updater.py`). If R.A.M.I.
 or the bot is still running, the swap gives up after a minute and changes nothing.

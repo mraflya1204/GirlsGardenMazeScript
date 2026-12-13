@@ -97,7 +97,7 @@ def prepare(release, progress=lambda done, total: None):
             progress(done, total)
     if sha.hexdigest() != want:
         shutil.rmtree(UPDATE_DIR, ignore_errors=True)
-        raise RuntimeError("the download doesn't match the release's checksum — not installed")
+        raise RuntimeError("the download doesn't match the release's checksum, so it wasn't installed")
     new = UPDATE_DIR / "new"
     with zipfile.ZipFile(zip_path) as z:
         for name in z.namelist():  # never write outside the update folder

@@ -188,7 +188,7 @@ class LogView(tk.Frame):
         self.shown = [e for e in self.entries() if self._visible(e)]
         if not self.shown:
             if self.query or self.group:
-                msg = "Nothing matches — try another filter or search (・_・;)"
+                msg = "Nothing matches. Try another filter or search (・_・;)"
             else:
                 msg = "No adventures yet… (｡•́︿•̀｡)\nPress Start to begin a dive."
             t.insert("end", msg, "empty")

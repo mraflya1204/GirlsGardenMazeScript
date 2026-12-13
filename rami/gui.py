@@ -111,7 +111,7 @@ class App:
         row.pack(anchor="w")
         title = tk.Label(row, text="R.A.M.I.", font=T.font("title"), bg=T.BG, fg=T.PINK_SOFT)
         title.pack(side="left")
-        ui.Tooltip(title, "R.A.M.I. — Routine Automation & Maze Intelligence\n"
+        ui.Tooltip(title, "R.A.M.I.: Routine Automation & Maze Intelligence\n"
                           "A Maze Dive helper for Muv-Luv Girls Garden X")
         tk.Label(row, text=VERSION, font=f_small, bg=T.BG, fg=T.FAINT).pack(side="left", padx=(p(8), 0),
                                                                           pady=(p(8), 0))
@@ -312,7 +312,7 @@ class App:
                 parent=self.root):
             return
         self.updating = True
-        self.start_btn.set_enabled(False, "Updating — R.A.M.I. reopens when it is done")
+        self.start_btn.set_enabled(False, "Updating. R.A.M.I. reopens when it's done")
         self.update_lbl.config(text="Downloading…", cursor="")
         threading.Thread(target=self.do_update, daemon=True).start()
 
@@ -451,7 +451,7 @@ class App:
         self.stop_asked_at = time.time()
         self.set_status("stopping")
         self.pause_banner.pack_forget()
-        self.stop_btn.set_enabled(False, "Stopping — the bot finishes its current step first")
+        self.stop_btn.set_enabled(False, "Stopping after the current step")
         self.add("--- stop requested ---", "gui")
 
     def open_unknown(self):
@@ -542,7 +542,7 @@ class App:
             self.set_reason(line.split("STOPPED:", 1)[1].strip())
         # paused: another window covers the game, or the game window went out of sight
         if "PAUSED:" in line:
-            self.set_paused("Paused — another window is covering the game")
+            self.set_paused("Paused: another window is covering the game")
         elif line.endswith("— waiting for it"):
             self.set_paused("Waiting for the game window… (・_・;)")
         elif self.status == "paused" and re.search(r"  (resumed|screen: |click |\[dry-run\])", line):

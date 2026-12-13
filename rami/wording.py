@@ -105,8 +105,20 @@ def classify(msg):
     return "info"
 
 
+def natural(text):
+    """The bot's log lines use em dashes ("… — leaving"); on screen they read as plain
+    punctuation. The log files keep the bot's own wording."""
+    text = re.sub(r" — screenshot: (\S+)", r". Screenshot: \1", text)
+    return text.replace(" — ", ", ").replace("—", ", ")
+
+
 def render(kind, msg):
     """(main text, muted tail) as shown in the Log tab."""
+    main, tail = _render(kind, msg)
+    return natural(main), natural(tail)
+
+
+def _render(kind, msg):
     if kind == "divider":
         s, e = sessions.START.search(msg), sessions.END.search(msg)
         if s:
@@ -132,9 +144,14 @@ def render(kind, msg):
 
 def activity(entry):
     """Short friendly wording for the Dive tab's "Latest activity" (None: not shown there)."""
+    text = _activity(entry)
+    return None if text is None else natural(text)
+
+
+def _activity(entry):
     k, msg = entry.kind, entry.msg
     if k == "divider":
-        return "New dive started ✦" if sessions.START.search(msg) else "Dive finished — see you next time ♪"
+        return "New dive started ✦" if sessions.START.search(msg) else "Dive finished, see you next time ♪"
     if k == "screen":
         sid = SCREEN.match(msg).group(1)
         return None if sid == "unknown" else f"Now on: {screen_name(sid)}"
