@@ -180,6 +180,22 @@ def input_mode(settings) -> str:
     return "cursor" if str(settings.get("input_mode", "automatic")).strip().lower() == "cursor" else "automatic"
 
 
+def looks_loading(img):
+    """The loading screen even while its logo fades out: near-white all around, and the only
+    colour a blue (or faded blue) mark in the middle, or nothing at all between fades. The
+    120 s loading watchdog still applies."""
+    hsv = cv2.cvtColor(cv2.resize(img, (192, 100)), cv2.COLOR_BGR2HSV)
+    centre = np.zeros(hsv.shape[:2], bool)
+    centre[30:70, 76:116] = True
+    centre[38:62, 180:] = True   # the publisher's badge at the right edge
+    white = (hsv[..., 1] < 25) & (hsv[..., 2] > 235)
+    if white[~centre].mean() < 0.97:
+        return False
+    mid = hsv[30:70, 76:116]
+    marked = mid[..., 1] >= 25
+    return not marked.any() or bool(((mid[..., 0] >= 95) & (mid[..., 0] <= 115))[marked].mean() > 0.8)
+
+
 class Bot(StoryMixin):
     def __init__(self, settings: dict, relic_priority: list[str], support_priority: list[str],
                  helper_priority: list[dict], dry_run=False, story=False):
@@ -1214,6 +1230,8 @@ class Bot(StoryMixin):
                         since = idle_since = time.time()
                         continue
 
+                if screen is None and looks_loading(img):
+                    static_since = now   # the fading logo: still loading, however long it looks still
                 if screen is None:
                     if now - last_popup_try > 3 and now - since > 2:
                         last_popup_try = now
