@@ -133,7 +133,8 @@ then press Start on the Story tab.
 | "Obtained reward(s) below:" | OK |
 | Quest Preparation | Add Helper if there's an empty slot (Normal mode), else Deploy |
 | Squad | The helper whose element most of the team's girls share; among those the first without the red ▼ (stat debuff), else the first. No match: a Yellow helper, then a Purple one (again avoiding the ▼), then the first without the ▼. Then OK |
-| Battle, Victory, Defeat | As in Maze Dive (x3, Skip, Next) |
+| Battle, Victory | As in Maze Dive (x3, Skip, Next) |
+| Defeat | Retry (never Home, Battle Report, Student Info or Item List) |
 | LEVEL UP | Taps outside the pop-up |
 
 It stops when you press Stop, at a screen it doesn't know (for example a new chapter's

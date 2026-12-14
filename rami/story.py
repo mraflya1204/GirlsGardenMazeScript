@@ -80,7 +80,8 @@ STORY_FORBIDDEN = {
     "squad": [TOP_BAR, BACK, (1315, 910, 210, 70), (990, 140, 820, 130)],        # Reset, filters, sort
     "story_scene": [(1380, 20, 410, 85)],                                       # Log, Auto, Settings, Fullscreen
     "victory": [(100, 890, 600, 85)],                                           # Home, Battle Report
-    "level_up": [(100, 890, 1720, 90)],                                         # Home, Battle Report, Next
+    "level_up": [(100, 890, 1720, 90)],
+    "defeat": [(100, 890, 600, 85), (1240, 340, 300, 460)],                    # Home, Battle Report, Student Info, Item List                                         # Home, Battle Report, Next
 }
 
 
@@ -290,7 +291,11 @@ class StoryMixin:
         return self.on_victory(img)
 
     def on_story_defeat(self, img):
-        pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
+        # Story's Defeat has Retry where Maze Dive has Next
+        label = "Retry"
+        pos = v.find(img, "btn_retry", (1450, 850, 470, 152), 0.8)
+        if not pos:
+            label, pos = "Next (defeat)", v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
         if not pos:
             return False
         if self.last_action[0] != "defeat" or time.time() - self.last_action[1] > 10:
@@ -299,7 +304,7 @@ class StoryMixin:
         if self.node_losses >= self.story_attempts():
             from .bot import Stop
             raise Stop(f"lost {self.node or 'this node'} {self.node_losses} times in a row", False)
-        self.click(pos, "defeat", "Next (defeat)")
+        self.click(pos, "defeat", label)
         return True
 
     def on_chapter_preview(self, img):
