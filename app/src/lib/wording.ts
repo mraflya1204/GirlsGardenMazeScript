@@ -2,7 +2,8 @@
 // screen names, and what RAMI says about them in the text box. Port of rami/wording.py.
 //
 // The log lines themselves never change (the log files keep the bot's own wording); this only
-// reads them. Voice: short, plain, a little cheerful; kaomoji next to the words, never instead.
+// reads them. Voice: RAMI is a kusogaki: smug, teasing, bratty ("zako♡", "~"), but every line
+// still says what happened. Kaomoji next to the words, never instead.
 
 export const SCREEN_NAMES: Record<string, string> = {
   maze_dive: "Maze Dive menu",
@@ -139,51 +140,56 @@ function renderRaw(kind: Kind, msg: string): [string, string] {
 // ---------------------------------------------------------------- RAMI's voice
 export interface Line { text: string; kao: string; tip?: string }
 
-const ACTION_KAO: [RegExp, string][] = [
-  [/relic/i, "♡"],
-  [/Skip|speed/i, "(•̀ᴗ•́)و"],
-  [/node|Select Route/i, "(・ω・)"],
-  [/Prepare|Explore/i, "(๑˃ᴗ˂)ﻭ"],
-  [/Use|item|Multiplier|MAX/i, "♪"],
-  [/support|helper|Place/i, "(｡•ᴗ•｡)"],
-  [/Free|claim/i, "☆"],
+// [what the press was, her kaomoji, her quips]: the quips take turns so she doesn't repeat herself
+const ACTIONS: [RegExp, string, string[]][] = [
+  [/relic/i, "♡", ["Mine now♡", "Shiny~ I'm keeping it", "Good pick. Obviously"]],
+  [/Skip|speed/i, "(￣▽￣)", ["Boring. Skip~", "Too slow, skipping♡", "Who watches all that?"]],
+  [/node|Select Route/i, "(・ω・)", ["This way, follow me~", "I know where I'm going♡"]],
+  [/Prepare|Explore/i, "(๑˃ᴗ˂)ﻭ", ["Watch a pro work~", "Let's go! Keep up♡"]],
+  [/Use|item|Multiplier|MAX/i, "♪", ["Easy~", "See? Not hard at all♡"]],
+  [/support|helper|Place/i, "(｡•ᴗ•｡)", ["Borrowing a friend. You do have friends, right?♡", "Someone has to carry you~"]],
+  [/Free|claim/i, "☆", ["Free stuff! Mine~", "Yoink♡"]],
 ];
+const QUIPS = ["Too easy~", "Heh♡", "Did you see that? Of course not~", "Bet you'd miss that one♡", "Fufu~"];
+let turn = 0;
+const quip = (list: string[]) => list[turn++ % list.length];
 
 /** What RAMI says about a line in the text box, or null for lines she lets pass. */
 export function voice(e: Entry): Line | null {
   const msg = e.msg;
   switch (e.kind) {
     case "divider":
-      return START.test(msg) ? { text: "Here we go! Diving in", kao: "(๑˃ᴗ˂)ﻭ" } : null;
+      return START.test(msg) ? { text: "Leave it to me~ Just sit there and watch♡", kao: "(๑˃ᴗ˂)ﻭ" } : null;
     case "action": {
       if (/Select Route/.test(msg)) return null; // the route itself was already said
-      const kao = ACTION_KAO.find(([re]) => re.test(msg))?.[1] ?? "(｡•ᴗ•｡)";
-      return { text: e.text, kao };
+      const hit = ACTIONS.find(([re]) => re.test(msg));
+      return { text: `${e.text}. ${quip(hit?.[2] ?? QUIPS)}`, kao: hit?.[1] ?? "(｡•ᴗ•｡)" };
     }
     case "run": {
       const m = RUN.exec(msg)!;
-      return { text: `Run ${m[1]} clear! +${(+m[2] || 0).toLocaleString("en")} Ore`, kao: "✧◝(⁰▿⁰)◜✧" };
+      const ore = (+m[2] || 0).toLocaleString("en");
+      return { text: `Run ${m[1]} clear! +${ore} Ore. Way better than you'd do♡`, kao: "✧◝(⁰▿⁰)◜✧" };
     }
     case "resumed":
-      return { text: "Back to it! The game is visible again", kao: "(ﾉ◕ヮ◕)ﾉ" };
+      return { text: "Finally! Don't hide the game from me again, zako♡", kao: "(ﾉ◕ヮ◕)ﾉ" };
     case "stopped":
-      return { text: "Stopped as you asked. Good work today", kao: "( ˘ω˘ )" };
+      return { text: "Ehh, done already? Fine~ You owe me♡", kao: "( ˘ω˘ )" };
     case "error": {
-      if (!msg.startsWith("STOPPED:")) return { text: natural(msg), kao: "(；・∀・)" };
-      const [, title, help] = explainStop(msg.slice(9));
-      return { text: title ?? "Stopped", kao: "(｡•́︿•̀｡)", tip: help ?? undefined };
+      if (!msg.startsWith("STOPPED:")) return { text: `Ow! ${natural(msg)}`, kao: "(；・∀・)" };
+      const [, title, help, brat] = explainStop(msg.slice(9));
+      return { text: brat ?? title ?? "Stopped", kao: "(｡•́︿•̀｡)", tip: [title, help].filter(Boolean).join(". ") || undefined };
     }
     case "warning":
-      if (msg.startsWith("PAUSED")) return { text: "Paused: another window is covering the game", kao: "(・_・;)" };
-      if (msg.endsWith("— waiting for it")) return { text: "Waiting for the game window…", kao: "(・_・;)" };
-      return { text: natural(msg), kao: "(・_・;)" };
+      if (msg.startsWith("PAUSED")) return { text: "Hey! Something's covering the game. Move it~", kao: "(￢_￢)" };
+      if (msg.endsWith("— waiting for it")) return { text: "Waiting for the game window… you're so slow~", kao: "(￢_￢)" };
+      return { text: `Hmm? ${natural(msg)}`, kao: "(・_・;)" };
     case "info": {
       const route = /^(event|risky battle|battle battle) node selected$/.exec(msg);
       if (route) {
         const say: Record<string, Line> = {
-          event: { text: "Event route this time", kao: "✧" },
-          "risky battle": { text: "Risky battle next. We've got this", kao: "(・ω・)" },
-          "battle battle": { text: "Battle route. Let's go", kao: "(•̀ᴗ•́)و" },
+          event: { text: "Event route. Let's see what we get~", kao: "✧" },
+          "risky battle": { text: "Risky battle next. Scared? I'm not♡", kao: "(・ω・)" },
+          "battle battle": { text: "Battle route. Easy peasy~", kao: "(•̀ᴗ•́)و" },
         };
         return say[route[1]];
       }
@@ -209,34 +215,36 @@ export function floorOf(msg: string): Floor | null {
 }
 
 // ---------------------------------------------------------------- why it stopped
-const STOP_HELP: [string[], string, string][] = [
+// [words in the reason, headline, what to do, what RAMI says]
+const STOP_HELP: [string[], string, string, string][] = [
   [["No window titled"], "Couldn't find the game window",
-    "Start the game in windowed mode and open Maze Dive, then press Start."],
+    "Start the game in windowed mode and open Maze Dive, then press Start.", "Where's the game? I can't play what isn't open, zako♡"],
   [["isn't visible", "minimised", "has no size", "can't capture"], "The game window went out of sight",
-    "Restore the game window (not minimised, on this desktop), then press Start."],
+    "Restore the game window (not minimised, on this desktop), then press Start.", "Hey! Where did the game go? Bring it back~"],
   [["stayed covered"], "The game stayed covered for too long",
-    "Keep the game visible: put R.A.M.I. beside it, not on top. Then press Start."],
+    "Keep the game visible: put R.A.M.I. beside it, not on top. Then press Start.", "You covered the game for ages, so I quit. Hmph♡"],
   [["server reset"], "The game is stuck on an empty cave (server reset)",
-    "Restart the game and go back to Maze Dive, then press Start."],
+    "Restart the game and go back to Maze Dive, then press Start.", "The cave is empty. Server reset, not my fault~"],
   [["unrecognised screen"], "I didn't recognise this screen",
-    "Close any pop-up or go back to a Maze Dive screen, then press Start. A screenshot was saved."],
+    "Close any pop-up or go back to a Maze Dive screen, then press Start. A screenshot was saved.", "What even is this screen? You fix it~"],
   [["stuck on"], "The game seemed stuck",
-    "Check the game (a screenshot was saved), then press Start to carry on."],
+    "Check the game (a screenshot was saved), then press Start to carry on.", "The game froze. Don't look at me♡"],
   [["refused to click"], "Stopped before pressing a protected button",
-    "A safety stop: nothing was pressed. Check the game, then press Start."],
+    "A safety stop: nothing was pressed. Check the game, then press Start.", "Nope, not pressing that one. Check it yourself~"],
   [["config error"], "A settings file has a mistake",
-    "Open Settings and fix the value named here, then press Start."],
+    "Open Settings and fix the value named here, then press Start.", "Your settings have a mistake. Seriously?♡"],
   [["error:"], "Something went wrong inside R.A.M.I.",
-    "The last lines in the Log say what happened. Pressing Start usually carries on."],
+    "The last lines in the Log say what happened. Pressing Start usually carries on.", "Ow, something broke inside me. Look at the Log~"],
   [["didn't stop within"], "The bot didn't stop in time and was ended",
-    "Nothing is lost: the log file is complete. Press Start to carry on."],
+    "Nothing is lost: the log file is complete. Press Start to carry on.", "I got cut off before I could stop. Rude~"],
 ];
 
-/** ["asked", null, null] for a stop you asked for; otherwise ["problem", headline, what to do]. */
-export function explainStop(reason: string): ["asked" | "problem", string | null, string | null] {
+/** ["asked", null, null, null] for a stop you asked for; otherwise ["problem", headline, what to do,
+ *  RAMI's line]. */
+export function explainStop(reason: string): ["asked" | "problem", string | null, string | null, string | null] {
   const r = (reason || "").trim();
-  if (ASKED.some((k) => r.includes(k)) && !r.includes("didn't stop within")) return ["asked", null, null];
-  for (const [words, title, help] of STOP_HELP) if (words.some((w) => r.includes(w))) return ["problem", title, help];
-  return ["problem", "The bot stopped: " + natural(r.split(" — screenshot:")[0]),
-    "Check the game, then press Start. The Log has the details."];
+  if (ASKED.some((k) => r.includes(k)) && !r.includes("didn't stop within")) return ["asked", null, null, null];
+  for (const [words, title, help, brat] of STOP_HELP) if (words.some((w) => r.includes(w))) return ["problem", title, help, brat];
+  const title = "The bot stopped: " + natural(r.split(" — screenshot:")[0]);
+  return ["problem", title, "Check the game, then press Start. The Log has the details.", `Ehh? ${title}`];
 }

@@ -35,8 +35,7 @@
 <Deco tab={app.tab} />
 <div class="app">
   <header>
-    <div class="brand" title="R.A.M.I.: Routine Automation & Maze Intelligence"><img src={logo} alt="" /><h1>R.A.M.I.</h1></div>
-    {#if app.version}<span class="version">{app.version}</span>{/if}
+    <div class="brand" title="R.A.M.I.: Routine Automation & Maze Intelligence{app.version ? ` · ${app.version}` : ""}"><img src={logo} alt="" /><h1>R.A.M.I.</h1></div>
     <!-- svelte-ignore a11y_no_noninteractive_element_to_interactive_role -->
     <nav role="tablist">
       {#each TABS as [id, label], i (id)}

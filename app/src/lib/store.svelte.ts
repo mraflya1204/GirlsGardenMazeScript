@@ -17,7 +17,7 @@ class AppState {
   cleared = $state(false);
   floorSeq = $state(0);                       // bumps when a floor is added (pop animation)
   runSeq = $state(0);                         // bumps when a run finishes (stamp, counter pop)
-  line = $state<Line & { seq: number }>({ text: "Hi! Open Maze Dive in the game and press Start. I'll take it from there", kao: "(｡•ᴗ•｡)", seq: 0 });
+  line = $state<Line & { seq: number }>({ text: "Ehh~ you want ME to do your Maze Dive? Fine. Open it and press Start, zako♡", kao: "(￣▽￣)", seq: 0 });
   entries = $state<Entry[]>([]);              // this session's lines, for the Log
   liveSession = $state<string | null>(null); // this session's log file name
   config = $state<Config | null>(null);
@@ -61,7 +61,7 @@ class AppState {
   }
 
   async reloadConfig() {
-    try { this.config = await backend.getConfig(); this.checkUpdates(); } catch (err) { this.say({ text: `Couldn't read the settings: ${err}`, kao: "(・_・;)" }); }
+    try { this.config = await backend.getConfig(); this.checkUpdates(); } catch (err) { this.say({ text: `Ehh? I couldn't read the settings: ${err}`, kao: "(・_・;)" }); }
   }
 
   get running() { return this.status === "running" || this.status === "paused" || this.status === "stopping"; }
@@ -75,14 +75,14 @@ class AppState {
     this.status = "running";
     try { await backend.start(); } catch (err) {
       this.status = "problem";
-      this.say({ text: `Couldn't start the bot: ${err}`, kao: "(｡•́︿•̀｡)" });
+      this.say({ text: `Ehh? I couldn't start: ${err}`, kao: "(｡•́︿•̀｡)" });
     }
   }
 
   async stop() {
     if (!this.running || this.status === "stopping") return;
     this.status = "stopping";
-    this.say({ text: "Finishing this step, then stopping", kao: "( ˘ω˘ )" });
+    this.say({ text: "Hmph, okay. Let me finish this step first~", kao: "( ˘ω˘ )" });
     await backend.stop();
   }
 
@@ -126,7 +126,7 @@ class AppState {
   exited(code: number | null) {
     if (code && !this.problem) {
       this.problem = true;
-      this.say({ text: "Something went wrong inside R.A.M.I.", kao: "(｡•́︿•̀｡)", tip: `The bot ended with code ${code}. The Log has the details.` });
+      this.say({ text: "Ow, something broke inside me. Look at the Log~", kao: "(｡•́︿•̀｡)", tip: `Something went wrong inside R.A.M.I. The bot ended with code ${code}. The Log has the details.` });
     }
     this.status = this.problem ? "problem" : "stopped";
   }

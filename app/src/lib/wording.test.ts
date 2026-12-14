@@ -62,9 +62,11 @@ test("run results and dividers read as sentences", () => {
   assert.equal(entry("02:26:19  === run 1 finished — Tatsumiya Ore final total: 1394 ===").text,
     "Run 1 finished · 1,394 Tatsumiya Ore");
   assert.equal(voice(entry("02:26:19  === run 2 finished — Tatsumiya Ore final total: 1394 ===")).text,
-    "Run 2 clear! +1,394 Ore");
+    "Run 2 clear! +1,394 Ore. Way better than you'd do♡");
   assert.equal(voice(entry("02:26:20  STOPPED: stop requested (Stop button or stop.sh)")).text,
-    "Stopped as you asked. Good work today");
+    "Ehh, done already? Fine~ You owe me♡");
   assert.equal(voice(entry("02:26:21  STOPPED: unrecognised screen — screenshot: unknown/x.png")).text,
-    "I didn't recognise this screen");
+    "What even is this screen? You fix it~");
+  assert.equal(voice(entry("02:26:21  STOPPED: unrecognised screen — screenshot: unknown/x.png"))!.tip,
+    "I didn't recognise this screen. Close any pop-up or go back to a Maze Dive screen, then press Start. A screenshot was saved.");
 });
