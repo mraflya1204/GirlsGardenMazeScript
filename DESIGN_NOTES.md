@@ -9,7 +9,7 @@ The window is a Tauri 2 + Svelte 5 app in `app/`:
 | `app/src/lib/wording.ts` | what lines say: screen names, log kinds, plain-word sentences, the RAMI lines |
 | `app/src/lib/store.svelte.ts` | the window's state: status, run, Ore, route trail, the live session |
 | `app/src/lib/backend.ts` | the native side (Tauri commands); in `npm run dev`, a mock bot (`mock.ts`) |
-| `app/src/pages/` | Dive, Log, History, Settings (its five pages in `settings/`) |
+| `app/src/pages/` | Dive, Story, Log, History, Settings (its six pages in `settings/`) |
 | `app/src-tauri/src/lib.rs` | starts and stops the bot, passes its lines and pictures on, reads `logs/` and `config/` |
 
 The look is a visual-novel / moege "save screen": pastel glass panels, a pink accent, a ribbon
@@ -105,7 +105,7 @@ Save as…, Clear view.
 its number, date, seal, duration, runs and Ore. The newest has a NEW ribbon. Clicking a card
 opens that session in the Log.
 
-**Settings**: five pages down the left (Relics, Routes, Shop, Support, General), a dot on pages with
+**Settings**: six pages down the left (Relics, Routes, Shop, Support, Story, General), a dot on pages with
 unsaved changes, and one Save (Ctrl+S) for all of them.
 
 Reordering by drag: the dragged item leaves a dashed slot where it will land and the others

@@ -269,7 +269,7 @@ const STOP_HELP: [string[], string, string, string][] = [
   [["error:"], "Something went wrong inside R.A.M.I.",
     "The last lines in the Log say what happened. Pressing Start usually carries on.", "Ow, something broke inside me. Look at the Log~"],
   [["times in a row"], "Lost the same battle too many times",
-    "Make the team stronger, or raise the limit in Settings → General, then press Start.", "We lost that one over and over. Your team, not me♡"],
+    "Make the team stronger, or raise the limit in Settings → Story, then press Start.", "We lost that one over and over. Your team, not me♡"],
   [["didn't stop within"], "The bot didn't stop in time and was ended",
     "Nothing is lost: the log file is complete. Press Start to carry on.", "I got cut off before I could stop. Rude~"],
 ];

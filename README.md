@@ -138,7 +138,7 @@ then press Start on the Story tab.
 
 It stops when you press Stop, at a screen it doesn't know (for example a new chapter's
 screen: it saves a screenshot), or once one battle has been lost **10 times in a row**
-(Settings → General; some stages are mostly luck). Home, Battle Report, Difficulty, Rewards,
+(Settings → Story; some stages are mostly luck). Home, Battle Report, Difficulty, Rewards,
 Ranking, Winning Form., Formations, Auto, Reset and the gem "+" are never pressed.
 
 From source: `.venv/bin/python -m rami --story`.
@@ -197,6 +197,8 @@ Four tabs (Ctrl+1–4). Changes in Settings apply from the next Start.
     edit it. The bot picks the unit's type on "Select type", its attribute on "Select attribute",
     then joins it by name (card title) from the first 4 helpers; no match: Leave. Owner is
     optional (empty accepts any owner). With borrowing off it always presses Leave.
+  - **Story**: *Retry a lost battle up to*: Story stops once one battle has been lost this many
+    times in a row (1–999, default 10); a win resets the count.
   - **General**: *Raise the Start Area by*: once every switched-on Tune-up item is maxed, the
     Start Area goes up this many floors (1–200). *Exit a run early*: on Select Route, end the run
     (Suspend, then End Dive) once this many allies have died in it (a support unit joining isn't

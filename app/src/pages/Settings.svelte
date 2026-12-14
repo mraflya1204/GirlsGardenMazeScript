@@ -7,9 +7,10 @@
   import Routes from "./settings/Routes.svelte";
   import Shop from "./settings/Shop.svelte";
   import Support from "./settings/Support.svelte";
+  import StorySettings from "./settings/StorySettings.svelte";
   import General from "./settings/General.svelte";
 
-  const PAGES: [Page, string, string][] = [["relics", "Relics", "◆"], ["routes", "Routes", "➤"], ["shop", "Shop", "¤"], ["support", "Support", "♥"], ["general", "General", "✿"]];
+  const PAGES: [Page, string, string][] = [["relics", "Relics", "◆"], ["routes", "Routes", "➤"], ["shop", "Shop", "¤"], ["support", "Support", "♥"], ["story", "Story", "⚔"], ["general", "General", "✿"]];
   $effect(() => { if (app.config && !settings.draft) settings.load(); });
   {
     const p = new URLSearchParams(location.search).get("page");
@@ -44,6 +45,7 @@
       {:else if settings.page === "routes"}<Routes />
       {:else if settings.page === "shop"}<Shop />
       {:else if settings.page === "support"}<Support />
+      {:else if settings.page === "story"}<StorySettings />
       {:else}<General />{/if}
     </section>
     <div class="savebar">

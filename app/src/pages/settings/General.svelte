@@ -40,10 +40,6 @@
     <span class="inline" class:disabled-zone={!d.exit_early}><span class="unit">after</span>
       <Stepper bind:value={d.exit_after_deaths} min={1} max={4} onchange={() => settings.changed()} /><span class="unit">ally death{d.exit_after_deaths === 1 ? "" : "s"}</span></span>
   </div>
-  <div class="optcard" title="Story: stop once one battle has been lost this many times in a row (some stages are mostly luck)">
-    <span class="ic">⚔</span><span class="label">Story: give up a battle after</span>
-    <Stepper bind:value={d.story_attempts} min={1} max={999} onchange={() => settings.changed()} /><span class="unit">loss{d.story_attempts === 1 ? "" : "es"}</span>
-  </div>
   <div class="optcard" title="Stops the bot after its current step: in the game or in this window">
     <span class="ic">■</span><span class="label">Stop key</span>
     <span class="keycap" class:listen={listening}>{listening ? "press a key…" : label(d.stop_key)}</span>
