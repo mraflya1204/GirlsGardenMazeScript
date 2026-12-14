@@ -353,7 +353,10 @@ button:focus:not(:focus-visible) { outline: none; }
 .tabs .arrow { color: var(--ink-faint); font-size: 12px; cursor: pointer; }
 .chain { color: var(--ink-faint); font-size: 15px; }
 .updown { display: flex; gap: 6px; }
-.updown button { width: 38px; height: 38px; border-radius: 50%; }
+.updown button { width: 38px; height: 38px; border-radius: 50%; padding: 0; display: inline-flex; align-items: center; justify-content: center; }
+.tri { display: block; width: 11px; height: 9px; background: currentColor; }
+.tri.up { clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+.tri.down { clip-path: polygon(0 0, 100% 0, 50% 100%); }
 /* support */
 .support { display: grid; grid-template-columns: 1fr 420px; gap: 22px; flex: 1; min-height: 0; }
 .unit { cursor: grab; display: grid; grid-template-columns: 34px 1fr auto; gap: 14px; align-items: center; padding: 12px 16px; border-radius: 16px;

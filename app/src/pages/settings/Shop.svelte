@@ -62,8 +62,8 @@
           {/each}
         </div>
         <div class="updown">
-          <button class="small-btn" disabled={i === 0} title="Visit earlier" onclick={() => move(i, -1)}>▲</button>
-          <button class="small-btn" disabled={i === d.shop.length - 1} title="Visit later" onclick={() => move(i, 1)}>▼</button>
+          <button class="small-btn" disabled={i === 0} title="Visit earlier" aria-label="Visit earlier" onclick={() => move(i, -1)}><i class="tri up"></i></button>
+          <button class="small-btn" disabled={i === d.shop.length - 1} title="Visit later" aria-label="Visit later" onclick={() => move(i, 1)}><i class="tri down"></i></button>
         </div>
       </div>
     {/each}
