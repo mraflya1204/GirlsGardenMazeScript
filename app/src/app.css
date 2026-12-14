@@ -412,7 +412,9 @@ button:focus:not(:focus-visible) { outline: none; }
 button.slot { display: block; width: 100%; text-align: left; font: inherit; color: inherit; }
 .seal.live { color: var(--sky); }
 .chipwrap { display: inline-flex; align-items: center; gap: 6px; }
-.tabs .arrow { border: 0; background: none; padding: 0 2px; }
+.tabs .arrow { border: 0; background: none; padding: 0; width: 14px; height: 24px; display: inline-flex;
+  align-items: center; justify-content: center; align-self: center; }
+.tabs .arrow::before { content: ""; width: 7px; height: 9px; background: currentColor; clip-path: polygon(100% 0, 100% 100%, 0 50%); }
 .tabs .arrow:hover { color: var(--pink); }
 .savebar .note.bad { color: var(--coral); }
 .savebar .undo { border: 0; background: none; padding: 0; }

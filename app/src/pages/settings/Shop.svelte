@@ -53,7 +53,7 @@
         <div class="tabs" class:disabled-zone={!m.enabled}>
           {#each chipsOf(m) as chip, k (chip)}
             <span class="chipwrap" animate:flip={{ duration: 200 }}>
-              {#if k}<button class="arrow" title="Earlier" onclick={() => earlier(m, k)}>◀</button>{/if}
+              {#if k}<button class="arrow" title="Earlier" aria-label="Earlier" onclick={() => earlier(m, k)}></button>{/if}
               <button class="tabchip" class:skip={skipsOf(m).includes(chip)} class:dropslot={sorter.dragging === k} class:moved={sorter.isMoved(chip)}
                 draggable="true" title="Click: buy or skip · drag: reorder" onclick={() => toggle(m, chip)}
                 ondragstart={(e) => sorter.start(e, k)} ondragover={(e) => sorter.over(e, k)} ondragend={(e) => sorter.end(e)}>
