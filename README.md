@@ -132,7 +132,7 @@ then press Start on the Story tab.
 | A reply to choose | The top one |
 | "Obtained reward(s) below:" | OK |
 | Quest Preparation | Add Helper if there's an empty slot (Normal mode), else Deploy |
-| Squad | The helper whose element most of the team's girls share; among those the first without the red ▼ (stat debuff), else the first. No match: the first helper. Then OK |
+| Squad | The helper whose element most of the team's girls share; among those the first without the red ▼ (stat debuff), else the first. No match: a Yellow helper, then a Purple one (again avoiding the ▼), then the first without the ▼. Then OK |
 | Battle, Victory, Defeat | As in Maze Dive (x3, Skip, Next) |
 | LEVEL UP | Taps outside the pop-up |
 

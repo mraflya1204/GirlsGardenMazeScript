@@ -32,6 +32,7 @@ SKIP_BTN = (1303, 60)
 CHOICE_AREA = (1000, 350, 880, 330)           # where the two pink choice buttons appear
 STORY_BUTTON_REGION = (1500, 870, 400, 120)   # Play Scenario / Start Quest
 STORY_NODE_REGION = (1560, 838, 220, 56)      # the pink "7-3" above that button
+FALLBACK_ELEMENTS = ("Yellow", "Purple")   # helpers to look for when none matches the team
 TAP_CONTINUE = (1490, 884)          # the chapter preview's "Tap to continue"
 LEVEL_UP_DISMISS = (1750, 130)                # outside the LEVEL UP pop-up
 BOTTOM_BUTTONS = (1500, 880, 420, 122)        # Deploy / OK
@@ -249,13 +250,17 @@ class StoryMixin:
 
     def story_pick_helper(self, img):
         """The helper whose element most of the team has (girls only); among those, the first
-        without the stat-debuff ▼, else the first. No match: the first helper without the ▼, else
-        the first."""
+        without the stat-debuff ▼, else the first. No match: a Yellow helper, then a Purple one
+        (again the first without the ▼), then the first without the ▼, then the first."""
         team = self.story_team_elements(img)
         cards = self.story_helper_cards(img)
         if not cards:
             return None, team
         for element, _ in sorted(team.items(), key=lambda kv: -kv[1]):
+            same = [c for c in cards if c[1] == element]
+            if same:
+                return next((c for c in same if not c[2]), same[0]), team
+        for element in FALLBACK_ELEMENTS:
             same = [c for c in cards if c[1] == element]
             if same:
                 return next((c for c in same if not c[2]), same[0]), team
