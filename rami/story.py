@@ -249,7 +249,8 @@ class StoryMixin:
 
     def story_pick_helper(self, img):
         """The helper whose element most of the team has (girls only); among those, the first
-        without the stat-debuff ▼, else the first. No match: the first helper."""
+        without the stat-debuff ▼, else the first. No match: the first helper without the ▼, else
+        the first."""
         team = self.story_team_elements(img)
         cards = self.story_helper_cards(img)
         if not cards:
@@ -258,7 +259,7 @@ class StoryMixin:
             same = [c for c in cards if c[1] == element]
             if same:
                 return next((c for c in same if not c[2]), same[0]), team
-        return cards[0], team
+        return next((c for c in cards if not c[2]), cards[0]), team
 
     def on_squad(self, img):
         if v.find(img, "add_helper", TEAM_GRID, 0.8):
