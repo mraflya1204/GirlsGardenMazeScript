@@ -487,3 +487,14 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 .pill.update:disabled { cursor: progress; }
 .pill.update.bad { color: var(--coral); }
 .pill.update .spark { font-family: var(--symbols); animation: blink 1.6s steps(2) infinite; }
+
+/* Settings, Routes: the relic icons as the game draws them */
+.list.icons { margin-top: 12px; gap: 6px; }
+.list.icons .row { padding: 6px 16px; }
+.relicname { display: inline-flex; align-items: center; gap: 12px; }
+.relicname img { width: 32px; height: 32px; border-radius: 6px; box-shadow: 0 2px 6px var(--pink-glow); }
+@media (max-height: 820px), (max-width: 1280px) {
+  .list.icons { margin-top: 8px; gap: 4px; }
+  .list.icons .row { padding: 3px 16px; }
+  .relicname img { width: 28px; height: 28px; }
+}

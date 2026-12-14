@@ -4,9 +4,11 @@
 import { backend, type Config } from "./backend.ts";
 import { app } from "./store.svelte.ts";
 
-export type Page = "relics" | "shop" | "support" | "general";
+export type Page = "relics" | "routes" | "shop" | "support" | "general";
+export const PAGE_IDS: Page[] = ["relics", "routes", "shop", "support", "general"];
 export const FIELDS: Record<Page, (keyof Config)[]> = {
   relics: ["relics"],
+  routes: ["route"],
   shop: ["shop"],
   support: ["borrow", "units"],
   general: ["area_step", "exit_early", "exit_after_deaths", "stop_key", "log_keep"],
@@ -35,7 +37,7 @@ class SettingsDraft {
   dirty(page: Page): boolean {
     return !!(this.draft && app.config && pick(this.draft, page) !== pick(app.config, page));
   }
-  get anyDirty() { return (["relics", "shop", "support", "general"] as Page[]).some((p) => this.dirty(p)); }
+  get anyDirty() { return PAGE_IDS.some((p) => this.dirty(p)); }
 
   changed(note = "Not saved yet") {
     this.note = note;
@@ -46,7 +48,7 @@ class SettingsDraft {
   async save() {
     if (!this.draft || this.saving) return;
     const values: Partial<Config> = {};
-    for (const page of ["relics", "shop", "support", "general"] as Page[]) {
+    for (const page of PAGE_IDS) {
       if (this.dirty(page)) for (const k of FIELDS[page]) (values as unknown as Record<string, unknown>)[k] = $state.snapshot(this.draft[k]);
     }
     if (!Object.keys(values).length) return;

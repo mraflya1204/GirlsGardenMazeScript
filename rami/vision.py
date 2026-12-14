@@ -7,6 +7,7 @@ import cv2
 import numpy as np
 import pytesseract
 
+from .config import RELIC_ICONS
 from .paths import TEMPLATE_DIR  # noqa: E402
 _cache: dict[str, np.ndarray] = {}
 _masks: dict[str, np.ndarray | None] = {}
@@ -36,6 +37,33 @@ def _match_map(hay, name):
 def crop(img, region):
     x, y, w, h = region
     return img[y:y + h, x:x + w]
+
+
+# ---------------------------------------------------------------- relic icons on the route map
+_ICON_NAVY = np.array([91, 55, 37])   # the icon boxes' dark navy inside (BGR)
+
+
+def icon_boxes(strip):
+    """The relic-icon boxes in a strip of the screen: (x, y, w, h), left to right. Found by
+    their navy inside (about 44 px square), which stays one shape whatever the glyph is."""
+    d = np.abs(strip.astype(int) - _ICON_NAVY).sum(axis=2)
+    n, _, st, _ = cv2.connectedComponentsWithStats((d < 45).astype(np.uint8))
+    return sorted(tuple(int(a) for a in st[i][:4]) for i in range(1, n)
+                  if 36 <= st[i][2] <= 50 and 36 <= st[i][3] <= 50 and st[i][4] > 500)
+
+
+def relic_icons(img, region):
+    """Names of the relic icons in region, left to right. An icon that isn't clearly one of
+    RELIC_ICONS (best match under 0.85, or too close to the runner-up) is left out."""
+    strip = crop(img, region)
+    names = []
+    for x, y, w, h in icon_boxes(strip):
+        box = cv2.resize(strip[y:y + h, x:x + w], (44, 44), interpolation=cv2.INTER_AREA)
+        scores = sorted(((float(cv2.matchTemplate(box, template(f"relic_{n.lower()}")[4:40, 4:40],
+                                                  cv2.TM_CCOEFF_NORMED).max()), n) for n in RELIC_ICONS), reverse=True)
+        if scores[0][0] >= 0.85 and scores[0][0] - scores[1][0] >= 0.06:
+            names.append(scores[0][1])
+    return names
 
 
 RESCALES = (0.96, 1.04, 0.94, 1.06, 0.92, 1.08)  # tried only when the normal size fails

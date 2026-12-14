@@ -97,7 +97,7 @@ Windows 10), `rami-bot.exe` the bot. Only `rami/game_windows.py`
 | Battle | Speed to x3; Skip when unlocked, otherwise wait |
 | Victory / Defeat / Search Results | Next |
 | Select Relic | First relic from `config/relic_priority.yaml`; the middle card if none of them is offered |
-| Select Route | Once `exit_after_deaths` allies have died this run (default 1; Settings → Exit early, can be switched off): Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: the EVENT with the glowing-crystal picture, else RISKY_BATTLE, else BATTLE; never other node types while one of these is offered (only-boss columns: game's default). Then Select Route |
+| Select Route | Once `exit_after_deaths` allies have died this run (default 1; Settings → Exit early, can be switched off): Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: the EVENT with the glowing-crystal picture, else RISKY_BATTLE, else BATTLE; never other node types while one of these is offered (only-boss columns: game's default). Between several nodes of the same type, the relic icons under each decide (`config/route_priority.yaml`, below). Then Select Route |
 | Event choice (buttons with a SELECT label, stacked) | The top option (e.g. "Take it" over "Leave") |
 | Shop (Tune-up) | Multiplier set to MAX first, in Type Gear (the only menu where it can be changed; it then applies to the whole shop); menus and tabs in the order of `config/shop_priority.yaml`, skipping any switched off (now Type Gear → Artifacts, each Physical → Agile → EN; Mining off) → Done (Daily is skipped); straight to Done when Ore is 0. If every item is maxed, the next Maze Dive screen raises the Start Area by `area_step` (now 20) |
 | "Quit with Tatsumiya Ore remaining?" (after Done, nothing left to buy) | OK (never Cancel) |
@@ -124,6 +124,7 @@ screenshot in `unknown/`. Every action is logged to the session's own file in `l
 - `tests/regression.py`: replays every screenshot in `reference/` offline and prints what the bot would do; compare its output before and after a change
 - `config/settings.yaml`: timings and timeouts
 - `config/relic_priority.yaml`: relic order (edit freely)
+- `config/route_priority.yaml`: the relic-icon order that breaks ties between routes, and `enabled`
 - `config/support.yaml`: support units to rent, best first: name (card title), owner, rarity,
   type (Physical / EN / Agile) and attribute (Cute / Aggressive / Smart / Shy)
 - `config/shop_priority.yaml`: order of shop menus and their tabs; switch a menu off with
@@ -157,6 +158,12 @@ Four tabs (Ctrl+1–4). Changes in Settings apply from the next Start.
   - **Relics**: pick order on SELECT RELIC, best first. Names are matched against the card title
     (typos tolerated); if no listed relic is offered, the bot takes the middle card. Typing a
     name suggests relics seen in the game and warns if it's already listed. Any name can be added.
+  - **Routes**: each battle on SELECT ROUTE shows up to three relic icons (Jewel, Skull, Boots,
+    Heart, Sword, Flash, Shield). The route type always comes first (crystal Event, then Risky
+    Battle, then Battle); between nodes of the same type the bot takes the one with the most of
+    the first icon in this list, then the most of the second, and so on, so 2 Jewels beat 1 Jewel
+    and anything without a Jewel. Equal: the top node. Drag (or Alt+↑/↓) to reorder; OFF keeps
+    the game's highlighted node. Default: Jewel, Skull, Boots, Heart, Sword, Flash, Shield.
   - **Shop**: the Tune-up shop is visited top to bottom (▲▼ to change it; Daily never). OFF skips
     a menu. Click a tab (Mining: an item) to skip it (✕) or buy there again (✓); drag it
     sideways, or press ◀, to buy there earlier. "Every item maxed" only counts what's switched on.

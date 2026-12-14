@@ -3,6 +3,7 @@
   relic_priority.yaml   priority: relic names, best first
   shop_priority.yaml    order: menus, their tabs (or mining items), what's skipped
   support.yaml          borrow, units to rent
+  route_priority.yaml   enabled, order: relic icons that break ties between routes
   settings.yaml         area_step, exit_early, exit_after_deaths, stop_key, log_keep, input_mode
 
 Each file keeps its explanatory comments at the top when it is rewritten, and settings.yaml
@@ -29,6 +30,8 @@ MINING_ITEMS = ("Funds", "Training Report", "Technical Report")
 TYPES = ("Physical", "EN", "Agile")
 ATTRIBUTES = ("Cute", "Aggressive", "Smart", "Shy")
 RARITIES = ("LR", "Any")
+# The relic icons under a battle on the route map, in the default order (best first)
+RELIC_ICONS = ("Jewel", "Skull", "Boots", "Heart", "Sword", "Flash", "Shield")
 # Relic names seen in the game: suggestions while typing a new one (any name can be added)
 KNOWN_RELICS = sorted({
     "Absolute Force", "Armor Gear", "Armor Shell", "Battle Sync", "Boost Gear", "Cursed Coil",
@@ -112,6 +115,31 @@ def write_shop(rows):
         if not r["enabled"]:
             out.append("    enabled: false")
     path.write_text("\n".join(out) + "\n", encoding="utf-8")
+
+
+ROUTE_HEADER = """\
+# Route rewards: the relic icons shown under each battle on the Select Route screen.
+# The route type always comes first (the crystal Event, then Risky Battle, then Battle).
+# Between routes of the same type, the one with more of the first icon below wins; if they
+# have as many, the second icon decides, and so on. So 2 Jewels beat 1 Jewel and anything else.
+# enabled: false keeps the game's highlighted route (or the top one) instead.
+"""
+
+
+def read_route():
+    """{"enabled", "order"}: every icon once, best first (missing file or icons: the defaults)."""
+    path = CONFIG / "route_priority.yaml"
+    data = (yaml.safe_load(path.read_text(encoding="utf-8")) if path.exists() else None) or {}
+    order = [n for n in dict.fromkeys(str(x).capitalize() for x in (data.get("order") or [])) if n in RELIC_ICONS]
+    return {"enabled": data.get("enabled", True) is not False,
+            "order": order + [n for n in RELIC_ICONS if n not in order]}
+
+
+def write_route(enabled, order):
+    path = CONFIG / "route_priority.yaml"
+    head = header(path) if path.exists() else ROUTE_HEADER
+    path.write_text(head + f"enabled: {'true' if enabled else 'false'}\norder: [{', '.join(order)}]\n",
+                    encoding="utf-8")
 
 
 def read_borrow():
@@ -198,6 +226,7 @@ def get_all():
         "relics": read_relics(),
         "known_relics": KNOWN_RELICS,
         "shop": [{**r, "skip": [t for t in r["tabs"] if t in r["skip"]]} for r in read_shop()],
+        "route": read_route(),
         "borrow": read_borrow(),
         "units": read_units(),
         "area_step": read_step(),
@@ -246,6 +275,13 @@ def set_all(data):
         if sorted(r["menu"] for r in rows) != sorted(MENUS):
             raise ValueError("the shop needs each menu once")
         writes.append(lambda: write_shop(rows))
+    if "route" in data:
+        r = data["route"] or {}
+        order = [str(n) for n in (r.get("order") or [])]
+        if sorted(order) != sorted(RELIC_ICONS):
+            raise ValueError(f"the route icons need each of {', '.join(RELIC_ICONS)} once")
+        enabled = bool(r.get("enabled", True))
+        writes.append(lambda: write_route(enabled, order))
     if "units" in data or "borrow" in data:
         units = data["units"] if "units" in data else read_units()
         borrow = bool(data["borrow"]) if "borrow" in data else read_borrow()

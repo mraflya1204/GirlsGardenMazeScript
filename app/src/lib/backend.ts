@@ -14,6 +14,7 @@ export interface Unit { name: string; owner: string; rarity: "LR" | "Any"; type:
 export interface Config {
   relics: string[];
   known_relics: string[];
+  route: { enabled: boolean; order: string[] };   // relic icons that break ties between routes
   shop: ShopRow[];
   borrow: boolean;
   units: Unit[];

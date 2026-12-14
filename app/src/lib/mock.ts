@@ -79,6 +79,7 @@ export function mockBackend(): Backend {
   const config: Config = {
     relics: ["Omega Mineral", "Tatsumiya Collector", "Tatsumiya Core", "Silent Device", "Battle Sync", "Energy Link", "Enigma Sphere", "Eraser", "Elite Boost", "Worm Crush", "Gravion", "X-tome"],
     known_relics: ["Absolute Force", "Armor Gear", "Boost Gear", "Double Strike", "Elite Boost", "Energy Cell", "Hull Shield", "Life Force", "Omega Gate", "Phase Shift", "Power Force", "Pulse Field", "Restore", "Vital Core"],
+    route: { enabled: true, order: ["Jewel", "Skull", "Boots", "Heart", "Sword", "Flash", "Shield"] },
     shop: [
       { menu: "type_gear", enabled: true, tabs: ["Physical", "Agile", "EN"], skip: ["Agile"], items: [], skip_items: [] },
       { menu: "artifacts", enabled: true, tabs: ["Physical", "Agile", "EN"], skip: [], items: [], skip_items: [] },

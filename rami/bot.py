@@ -14,6 +14,7 @@ import yaml
 
 from . import humanize as hz
 from . import vision as v
+from .config import read_route
 from .game import REF_H, Game, GameNotFound, StopKey
 
 from .paths import APP_DIR as ROOT, CONFIG_DIR, PREVIEW_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
@@ -508,19 +509,49 @@ class Bot:
                 tag = min(events, key=lambda t: t[1])  # the top one if there are several
                 return (tag[0], tag[1] + 100), "event"
         current = self.highlighted_node(img)
-        if current == "risky":
-            return None
         marker = v.find(img, "route_select_marker", ROUTE_MAP_REGION, 0.8)
         if not marker:
             return None
         for kind, tpl in (("risky", "tag_risky_battle"), ("battle", "tag_battle")):
-            if kind == current:
-                return None  # already the best kind on offer
-            for tag in v.find_all(img, tpl, ROUTE_MAP_REGION, 0.85):
-                # The tag sits on the node's top edge; the node's centre is ~100 px below it.
-                if abs(tag[0] - marker[0]) < ROUTE_COLUMN_HALF_WIDTH:
-                    return (tag[0], tag[1] + 100), kind
+            tags = sorted(self.column_tags(img, tpl, marker), key=lambda t: t[1])
+            if not tags:
+                if kind == current:
+                    return None  # the highlighted node is already this kind
+                continue
+            best = self.best_by_relics(img, tags, tpl, kind)
+            if kind == current and (len(tags) == 1 or self.node_selected(img, best, tpl)):
+                return None  # already the best node on offer
+            # The tag sits on the node's top edge; the node's centre is ~100 px below it.
+            return (best[0], best[1] + 100), kind
         return None  # no battle on offer (e.g. only the boss): keep the game's default
+
+    @staticmethod
+    def node_left(tag, tpl):
+        """Left edge of the node a type tag sits on (tags are drawn from the node's left edge)."""
+        return tag[0] - v.template(tpl).shape[1] // 2
+
+    def node_icons(self, img, tag, tpl):
+        """The relic icons in the node's bottom-right corner, left to right."""
+        left = self.node_left(tag, tpl)
+        return v.relic_icons(img, (max(0, left + 100), tag[1] + 110, 210, 90))
+
+    def node_selected(self, img, tag, tpl):
+        """The "SELECT" badge is drawn on the selected node (and only that one)."""
+        return bool(v.find(img, "route_node_select_badge", (max(0, self.node_left(tag, tpl)), tag[1] + 30, 300, 160), 0.85))
+
+    def best_by_relics(self, img, tags, tpl, kind):
+        """Among nodes of one kind (top first), the one whose relic icons rank best by
+        route_priority.yaml: most of the first icon, then of the second, … The top one wins a tie
+        (and when the setting is off)."""
+        route = self.s.get("route_relics") or {}
+        if len(tags) == 1 or not route.get("enabled", True):
+            return tags[0]
+        order = route.get("order") or []
+        icons = [self.node_icons(img, t, tpl) for t in tags]
+        log.info("route rewards (%s battle): %s", kind,
+                 " | ".join(", ".join(i) or "none read" for i in icons))
+        rank = [tuple(i.count(name) for name in order) for i in icons]
+        return tags[max(range(len(tags)), key=lambda k: (rank[k], -k))]
 
     def on_support_select(self, img):
         """Type cards (Physical/EN/Agile) or attribute cards (Cute, …), one to three of them,
@@ -1197,6 +1228,7 @@ def load_config():
     supports, helpers, borrow = load_support_units()
     settings["borrow_support"] = borrow
     settings["shop_order"] = load_shop_order()
+    settings["route_relics"] = read_route()
     return settings, relics, supports, helpers
 
 

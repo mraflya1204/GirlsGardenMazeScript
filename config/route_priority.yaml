@@ -1,0 +1,7 @@
+# Route rewards: the relic icons shown under each battle on the Select Route screen.
+# The route type always comes first (the crystal Event, then Risky Battle, then Battle).
+# Between routes of the same type, the one with more of the first icon below wins; if they
+# have as many, the second icon decides, and so on. So 2 Jewels beat 1 Jewel and anything else.
+# enabled: false keeps the game's highlighted route (or the top one) instead.
+enabled: true
+order: [Jewel, Skull, Boots, Heart, Sword, Flash, Shield]
