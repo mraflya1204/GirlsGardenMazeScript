@@ -4,7 +4,7 @@
   import { onMount } from "svelte";
 
   let { tab }: { tab: string } = $props();
-  const WATERMARK: Record<string, string> = { dive: "迷宮", log: "記録", history: "履歴", settings: "設定" };
+  const WATERMARK: Record<string, string> = { dive: "迷宮", story: "物語", log: "記録", history: "履歴", settings: "設定" };
   const KAO = ["(｡•ᴗ•｡)", "(≧▽≦)", "♡", "✧", "(◕‿◕)", "٩(◕‿◕｡)۶", "(・ω・)", "☆", "(๑˃ᴗ˂)ﻭ", "♪", "(´｡• ᵕ •｡`)", "ヽ(・∀・)ﾉ", "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", "( ˘ω˘ )"];
   let box: HTMLDivElement;
 

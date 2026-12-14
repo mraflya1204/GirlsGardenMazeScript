@@ -1,6 +1,10 @@
 // The window's state, fed by the bot's output lines. Each screen reads from here.
 import { backend, type Config } from "./backend.ts";
-import { RUN, START, TOTALS, entry, explainStop, floorOf, voice, type Entry, type Floor, type Line } from "./wording.ts";
+import { NODE_CLEARED, RUN, START, STORY_LOST, STORY_NODE, TOTALS, entry, explainStop, floorOf, voice, type Entry, type Floor, type Line } from "./wording.ts";
+
+// What RAMI says before a start, on each tab
+export const GREETING: Line = { text: "Ehh~ you want ME to do your Maze Dive? Fine. Open it and press Start, zako♡", kao: "(￣▽￣)" };
+export const STORY_GREETING: Line = { text: "Story? You can't even tap through it yourself? Open Main Quest and press Start~", kao: "(￢‿￢)" };
 
 export type Status = "idle" | "running" | "paused" | "stopping" | "stopped" | "problem";
 export const STATUS_TEXT: Record<Status, string> = {
@@ -17,12 +21,17 @@ class AppState {
   cleared = $state(false);
   floorSeq = $state(0);                       // bumps when a floor is added (pop animation)
   runSeq = $state(0);                         // bumps when a run finishes (stamp, counter pop)
-  line = $state<Line & { seq: number }>({ text: "Ehh~ you want ME to do your Maze Dive? Fine. Open it and press Start, zako♡", kao: "(￣▽￣)", seq: 0 });
+  line = $state<Line & { seq: number }>({ ...GREETING, seq: 0 });
+  mode = $state<"dive" | "story">("dive");   // what the bot is (or was last) playing
+  node = $state("");                          // Story: the node it's on ("7-3")
+  nodeKind = $state("");                      // "cutscene" or "battle"
+  nodes = $state(0);                          // Story: nodes cleared this session
+  losses = $state(0);                         // Story: battles lost on this node in a row
   entries = $state<Entry[]>([]);              // this session's lines, for the Log
   liveSession = $state<string | null>(null); // this session's log file name
   config = $state<Config | null>(null);
   version = $state("");
-  tab = $state<"dive" | "log" | "history" | "settings">("dive");
+  tab = $state<"dive" | "story" | "log" | "history" | "settings">("dive");
   alerts = $state(0);
   logRequest = $state<string | null>(null);   // History asks the Log to open this session                         // warnings since the Log was last looked at
   private problem = false;
@@ -68,12 +77,14 @@ class AppState {
 
   say(l: Line) { this.line = { ...l, seq: this.line.seq + 1 }; }
 
-  async start() {
+  async start(story = false) {
     if (this.running) return;
+    this.mode = story ? "story" : "dive";
+    this.node = ""; this.nodeKind = ""; this.nodes = 0; this.losses = 0;
     this.entries = []; this.runs = 0; this.ore = 0; this.floors = []; this.cleared = false;
     this.screen = ""; this.frame = null; this.problem = false; this.liveSession = null;
     this.status = "running";
-    try { await backend.start(); } catch (err) {
+    try { await backend.start(story); } catch (err) {
       this.status = "problem";
       this.say({ text: `Ehh? I couldn't start: ${err}`, kao: "(｡•́︿•̀｡)" });
     }
@@ -111,6 +122,13 @@ class AppState {
       this.cleared = true;
       this.runSeq++;
     }
+    if (msg.startsWith("mode: story")) this.mode = "story";
+    const sn = STORY_NODE.exec(msg);
+    if (sn) { if (sn[1] !== this.node) this.losses = 0; this.node = sn[1]; this.nodeKind = sn[2]; }
+    const nc = NODE_CLEARED.exec(msg);
+    if (nc) { this.nodes = +nc[2]; this.losses = 0; this.runSeq++; }
+    const sl = STORY_LOST.exec(msg);
+    if (sl) this.losses = +sl[2];
     const t = TOTALS.exec(msg);
     if (t) { this.runs = +t[1]; this.ore = +t[2]; }   // the bot's own totals at the end
     if (msg.startsWith("STOPPED:") && explainStop(msg.slice(9))[0] === "problem") this.problem = true;

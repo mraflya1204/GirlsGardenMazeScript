@@ -28,6 +28,8 @@ def main():
     ap = argparse.ArgumentParser(description="Maze Dive bot for Muv-Luv Girls Garden X")
     ap.add_argument("--dry-run", action="store_true",
                     help="only recognise screens and log what it would click; never clicks")
+    ap.add_argument("--story", action="store_true",
+                    help="play the Main Quest story (cutscenes and battles) instead of Maze Dive")
     args = ap.parse_args()
 
     for stream in (sys.stdout, sys.stderr):  # "—" and other non-ASCII on a Windows console
@@ -61,7 +63,10 @@ def main():
             code, reason = 1, f"config error: {config_error}"
             log.info("STOPPED: %s", reason)
         else:
-            bot = Bot(*config, dry_run=args.dry_run)
+            if args.story:
+                log.info("mode: story — Main Quest, node after node (gives up after %s lost battles on one node)",
+                         settings.get("story_attempts", 10))
+            bot = Bot(*config, dry_run=args.dry_run, story=args.story)
             bot.run()
     except KeyboardInterrupt:
         code, reason = 130, "Ctrl+C"

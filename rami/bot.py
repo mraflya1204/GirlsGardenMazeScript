@@ -15,6 +15,7 @@ import yaml
 from . import humanize as hz
 from . import vision as v
 from .config import read_route
+from .story import STORY_FORBIDDEN, STORY_NAMES, StoryMixin
 from .game import REF_H, Game, GameNotFound, StopKey
 
 from .paths import APP_DIR as ROOT, CONFIG_DIR, PREVIEW_DIR, STOP_FILE, UNKNOWN_DIR  # noqa: E402
@@ -98,6 +99,8 @@ FORBIDDEN = {
     "quest_prep": [TOP_BAR],
     "popup": [TOP_BAR],
 }
+for _screen, _rects in STORY_FORBIDDEN.items():   # Story's screens (rami/story.py)
+    FORBIDDEN[_screen] = list(dict.fromkeys(FORBIDDEN.get(_screen, []) + _rects))
 
 # Battle HUD
 SKIP_REGION = (1700, 55, 220, 80)
@@ -175,10 +178,12 @@ def input_mode(settings) -> str:
     return "cursor" if str(settings.get("input_mode", "automatic")).strip().lower() == "cursor" else "automatic"
 
 
-class Bot:
+class Bot(StoryMixin):
     def __init__(self, settings: dict, relic_priority: list[str], support_priority: list[str],
-                 helper_priority: list[dict], dry_run=False):
+                 helper_priority: list[dict], dry_run=False, story=False):
         self.s = settings
+        self.story = story   # Story (Main Quest) instead of Maze Dive: rami/story.py
+        self.story_setup()
         self.relics = relic_priority
         self.supports = support_priority
         self.helpers = helper_priority
@@ -199,7 +204,7 @@ class Bot:
         self.last_action = (None, 0.0)
         self.last_press = (None, 0.0, 0)
         self.shop_left_at = 0.0           # when Done / OK last took the bot out of the shop   # (screen, label), when, how many presses in a row
-        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"}
+        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"} | STORY_NAMES
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
@@ -337,6 +342,8 @@ class Bot:
         return []
 
     def identify(self, img):
+        if self.story:
+            return self.identify_story(img)
         if self.event_options(img):
             return "event_choice"
         # Dialogs first: the screen dimmed behind them still matches its own title.
@@ -1130,6 +1137,8 @@ class Bot:
 
     def handlers(self):
         """Which handler each screen uses (the main loop and tests/regression.py share this)."""
+        if self.story:
+            return self.story_handlers()
         return {
             "battle": self.on_battle, "victory": self.on_victory,
             "select_relic": self.on_select_relic, "select_route": self.on_select_route,
@@ -1232,7 +1241,9 @@ class Bot:
                     limit = {"battle": self.s["battle_timeout"],
                              "loading": self.s.get("loading_timeout", 120),
                              # Maze Dive can sit under a LOADING banner for a while after the shop
-                             "maze_dive": self.s.get("loading_timeout", 120)}.get(screen, self.s["stuck_timeout"])
+                             "maze_dive": self.s.get("loading_timeout", 120),
+                             # a cutscene plays for minutes even fast
+                             "story_scene": self.s.get("scene_timeout", 900)}.get(screen, self.s["stuck_timeout"])
                     if screen != "shop" and now - since > limit:
                         raise Stop(f"stuck on {screen} for {int(now - since)}s", True)
                     if screen == "shop":
@@ -1251,7 +1262,10 @@ class Bot:
         finally:
             self.game.close()
             got = [o for o in self.ore_log if o is not None]
-            log.info("runs completed: %d, Tatsumiya Ore earned: %d", self.runs, sum(got))
+            if self.story:
+                log.info("story nodes cleared: %d", self.nodes_cleared)
+            else:
+                log.info("runs completed: %d, Tatsumiya Ore earned: %d", self.runs, sum(got))
 
 
 SUPPORT_TYPES = ("Physical", "EN", "Agile")

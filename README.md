@@ -119,6 +119,30 @@ A "…Refreshed" notice (e.g. Daily Exchange Refreshed) over any screen is close
 When it meets something it doesn't know (a new pop-up, relics that aren't in the list) it stops and saves a
 screenshot in `unknown/`. Every action is logged to the session's own file in `logs/`.
 
+## Story
+
+The **Story** tab plays the Main Quest node after node, so the cutscenes and battles don't
+need tapping. Open Main Quest in the game (Normal or Hard: the difficulty is yours to pick),
+then press Start on the Story tab.
+
+| Screen | What it does |
+|---|---|
+| Main Quest | Play Scenario (cutscene) or Start Quest (battle), whichever is showing |
+| Cutscene | Opens the "‹" menu and turns on ⏭ (fast play: pink when on); never touches Log, Auto, Settings or Fullscreen |
+| A reply to choose | The top one |
+| "Obtained reward(s) below:" | OK |
+| Quest Preparation | Add Helper if there's an empty slot (Normal mode), else Deploy |
+| Squad | The helper whose element most of the team's girls share; among those the first without the red ▼ (stat debuff), else the first. No match: the first helper. Then OK |
+| Battle, Victory, Defeat | As in Maze Dive (x3, Skip, Next) |
+| LEVEL UP | Taps outside the pop-up |
+
+It stops when you press Stop, at a screen it doesn't know (for example a new chapter's
+screen: it saves a screenshot), or once one battle has been lost **10 times in a row**
+(Settings → General; some stages are mostly luck). Home, Battle Report, Difficulty, Rewards,
+Ranking, Winning Form., Formations, Auto, Reset and the gem "+" are never pressed.
+
+From source: `.venv/bin/python -m rami --story`.
+
 ## Files
 
 - `tests/regression.py`: replays every screenshot in `reference/` offline and prints what the bot would do; compare its output before and after a change
@@ -144,6 +168,8 @@ Four tabs (Ctrl+1–4). Changes in Settings apply from the next Start.
   one node per floor (✦ event, ⚔ battle, ! risky battle, ♛ boss, ? the floor being chosen,
   ★ run cleared; the last 6 floors show). Ore earned this session. Start (Ctrl+Enter), Stop
   (or the stop key), and Control (Automatic | Cursor).
+- **Story**: the same for the Main Quest: the game's picture, the screen, the node it's on
+  (with the try count after a lost battle) and how many nodes it has cleared.
 - **Log**: the session as it happens, in plain words, or any past session from the picker
   (read-only). Filter by Actions, Screens or Warnings, search with Ctrl+F. Warnings raise a badge
   on the tab while you're elsewhere. Copy, open or save the log file below.

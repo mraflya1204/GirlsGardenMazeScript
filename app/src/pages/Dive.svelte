@@ -1,18 +1,19 @@
 <script lang="ts">
   // Dive: the game's picture, the screen it's on with the route trail, Ore, and RAMI's text box
   // with Start / Stop / Control.
-  import { app } from "../lib/store.svelte.ts";
+  import { app, GREETING, STORY_GREETING } from "../lib/store.svelte.ts";
   import { SCREEN_TAGS, screenName } from "../lib/wording.ts";
   import Trail from "../lib/Trail.svelte";
   import logo from "../../../assets/logo.png";
 
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
+  if (!app.running && app.line.text === STORY_GREETING.text) app.say(GREETING);
 
   // the picture: two layers crossfading, the new one shown once it has loaded
   let pics = $state<[string | null, string | null]>([null, null]);
   let front = $state(0);
   $effect(() => {
-    const url = app.frame;
+    const url = app.mode === "dive" ? app.frame : null;
     if (!url || url === pics[front]) return;
     const back = 1 - front;
     const img = new Image();
@@ -38,7 +39,7 @@
   let popping = $state(false);
   let stamp = $state(false);
   $effect(() => {
-    if (!app.runSeq) return;
+    if (!app.runSeq || app.mode !== "dive") return;
     popping = false; stamp = false;
     requestAnimationFrame(() => { popping = true; stamp = true; });
     const t = setTimeout(() => { popping = false; stamp = false; }, 1700);

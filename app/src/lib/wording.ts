@@ -24,6 +24,12 @@ export const SCREEN_NAMES: Record<string, string> = {
   exit_dialog: "Ending the dive",
   quit_ore_dialog: "Quit with Ore left?",
   sale_popup: "Sale pop-up",
+  story_menu: "Main Quest",
+  story_scene: "Cutscene",
+  story_choice: "Choosing a reply",
+  story_reward: "Reward",
+  squad: "Choosing a helper",
+  level_up: "Level up!",
   unknown: "Detecting…",
 };
 
@@ -34,6 +40,8 @@ export const SCREEN_TAGS: Record<string, string> = {
   shop: "ショップ", mid_shop: "ショップ", support_select: "サポート", select_helper: "ヘルパー",
   helper_list: "ヘルパー", search_results: "リザルト", exit_dialog: "終了", quit_ore_dialog: "確認",
   sale_popup: "セール", unknown: "検出中",
+  story_menu: "メインクエスト", story_scene: "シナリオ", story_choice: "選択肢", story_reward: "報酬",
+  squad: "編成", level_up: "レベルアップ",
 };
 
 export type Kind = "action" | "run" | "screen" | "warning" | "error" | "stopped" | "resumed" | "info" | "divider" | "note";
@@ -59,6 +67,9 @@ const TIME = /^(\d\d:\d\d:\d\d)  (.*)$/;
 const SCREEN = /^screen: (\S+)/;
 const CLICK = /^(?:\[dry-run\] would )?click (.+?) at (\(\d+, \d+\).*)$/;
 export const RUN = /^=== run (\d+) finished — Tatsumiya Ore final total: (\S+) ===/;
+export const NODE_CLEARED = /^=== node (\S+) cleared · nodes (\d+) ===/;   // Story
+export const STORY_NODE = /^story node (\S+) \((cutscene|battle)\)/;
+export const STORY_LOST = /^battle lost on (\S+) \((\d+) of (\d+) tries\)/;
 const NOTE = /^--- (.*) ---$/;
 export const START = /=== session start (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) · (.*?) ===/;
 export const END = /=== session end (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) · duration (\S+) · runs (\d+) · Ore (\d+) · code (\S+) · exit: (.*) ===/;
@@ -93,7 +104,7 @@ export function classify(msg: string): Kind {
   if (START.test(msg) || END.test(msg)) return "divider";
   if (NOTE.test(msg)) return "note";
   if (SCREEN.test(msg)) return "screen";
-  if (RUN.test(msg)) return "run";
+  if (RUN.test(msg) || NODE_CLEARED.test(msg)) return "run";
   if (CLICK.test(msg)) return "action";
   if (msg.startsWith("STOPPED:")) return ASKED.some((k) => msg.includes(k)) ? "stopped" : "error";
   if (msg.startsWith("resumed")) return "resumed";
@@ -122,6 +133,8 @@ function renderRaw(kind: Kind, msg: string): [string, string] {
   }
   if (kind === "note") return [NOTE.exec(msg)![1], ""];
   if (kind === "run") {
+    const n = NODE_CLEARED.exec(msg);
+    if (n) return [`Node ${n[1]} cleared · ${n[2]} so far`, ""];
     const m = RUN.exec(msg)!;
     return [`Run ${m[1]} finished · ${(+m[2] || 0).toLocaleString("en")} Tatsumiya Ore`, ""];
   }
@@ -142,6 +155,18 @@ export interface Line { text: string; kao: string; tip?: string }
 
 // [what the press was, her kaomoji, her quips]: the quips take turns so she doesn't repeat herself
 const ACTIONS: [RegExp, string, string[]][] = [
+  // Story
+  [/Skip \(fast play\)/, "(￣▽￣)", ["Fast-forwarding the boring talking part~", "Reading is for slowpokes♡"]],
+  [/scene menu/, "(・ω・)", ["Let's see that menu~"]],
+  [/top choice/, "(￣ー￣)", ["I picked for you, you'd take forever♡", "Obviously this one~"]],
+  [/^Pressed helper/, "(｡•ᴗ•｡)", ["Borrowing someone strong. Unlike you♡", "Same element, see? I pay attention~"]],
+  [/Add Helper/, "(・ω・)", ["We need a helper. You're not enough~"]],
+  [/Deploy/, "(๑˃ᴗ˂)ﻭ", ["Deploy! Watch me carry♡", "Off we go~"]],
+  [/Play Scenario/, "♪", ["Story time~ I'll read it super fast♡"]],
+  [/Start Quest/, "(•̀ᴗ•́)و", ["Battle time! Easy~", "Let's beat them up♡"]],
+  [/OK \(reward\)/, "☆", ["Free gems! Mine~", "Yoink♡"]],
+  [/OK \(squad\)/, "(｡•ᴗ•｡)", ["Team's ready~"]],
+  [/LEVEL UP/, "✧", ["Level up! Thank me later♡"]],
   [/relic/i, "♡", ["Mine now♡", "Shiny~ I'm keeping it", "Good pick. Obviously"]],
   [/Skip|speed/i, "(￣▽￣)", ["Boring. Skip~", "Too slow, skipping♡", "Who watches all that?"]],
   [/node|Select Route/i, "(・ω・)", ["This way, follow me~", "I know where I'm going♡"]],
@@ -166,6 +191,8 @@ export function voice(e: Entry): Line | null {
       return { text: `${e.text}. ${quip(hit?.[2] ?? QUIPS)}`, kao: hit?.[1] ?? "(｡•ᴗ•｡)" };
     }
     case "run": {
+      const n = NODE_CLEARED.exec(msg);
+      if (n) return { text: `Node ${n[1]} cleared! That's ${n[2]} already. Too easy♡`, kao: "✧◝(⁰▿⁰)◜✧" };
       const m = RUN.exec(msg)!;
       const ore = (+m[2] || 0).toLocaleString("en");
       return { text: `Run ${m[1]} clear! +${ore} Ore. Way better than you'd do♡`, kao: "✧◝(⁰▿⁰)◜✧" };
@@ -179,11 +206,15 @@ export function voice(e: Entry): Line | null {
       const [, title, help, brat] = explainStop(msg.slice(9));
       return { text: brat ?? title ?? "Stopped", kao: "(｡•́︿•̀｡)", tip: [title, help].filter(Boolean).join(". ") || undefined };
     }
-    case "warning":
+    case "warning": {
+      const lost = STORY_LOST.exec(msg);
+      if (lost) return { text: `Lost on ${lost[1]}... try ${lost[2]} of ${lost[3]}. Again! Don't cry~`, kao: "(｀ε´)" };
       if (msg.startsWith("PAUSED")) return { text: "Hey! Something's covering the game. Move it~", kao: "(￢_￢)" };
       if (msg.endsWith("— waiting for it")) return { text: "Waiting for the game window… you're so slow~", kao: "(￢_￢)" };
       return { text: `Hmm? ${natural(msg)}`, kao: "(・_・;)" };
+    }
     case "info": {
+      if (msg.startsWith("mode: story")) return { text: "Story mode~ I'll skip through it all, you just watch♡", kao: "(￣▽￣)" };
       const route = /^(event|risky battle|battle battle) node selected$/.exec(msg);
       if (route) {
         const say: Record<string, Line> = {
@@ -235,6 +266,8 @@ const STOP_HELP: [string[], string, string, string][] = [
     "Open Settings and fix the value named here, then press Start.", "Your settings have a mistake. Seriously?♡"],
   [["error:"], "Something went wrong inside R.A.M.I.",
     "The last lines in the Log say what happened. Pressing Start usually carries on.", "Ow, something broke inside me. Look at the Log~"],
+  [["times in a row"], "Lost the same battle too many times",
+    "Make the team stronger, or raise the limit in Settings → General, then press Start.", "We lost that one over and over. Your team, not me♡"],
   [["didn't stop within"], "The bot didn't stop in time and was ended",
     "Nothing is lost: the log file is complete. Press Start to carry on.", "I got cut off before I could stop. Rude~"],
 ];

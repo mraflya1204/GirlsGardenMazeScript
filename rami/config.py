@@ -4,7 +4,8 @@
   shop_priority.yaml    order: menus, their tabs (or mining items), what's skipped
   support.yaml          borrow, units to rent
   route_priority.yaml   enabled, order: relic icons that break ties between routes
-  settings.yaml         area_step, exit_early, exit_after_deaths, stop_key, log_keep, input_mode
+  settings.yaml         area_step, exit_early, exit_after_deaths, stop_key, log_keep, input_mode,
+                        story_attempts
 
 Each file keeps its explanatory comments at the top when it is rewritten, and settings.yaml
 keeps every line it isn't asked to change.
@@ -236,6 +237,7 @@ def get_all():
         "log_keep": read_keep(),
         "input_mode": read_mode(),
         "check_updates": _settings().get("check_updates", True) is not False,
+        "story_attempts": int(_settings().get("story_attempts", 10)),
     }
 
 
@@ -311,6 +313,10 @@ def set_all(data):
     if "log_keep" in data:
         keep = _int(data, "log_keep", 1, 1000)
         writes.append(lambda: write_keep(keep))
+    if "story_attempts" in data:
+        tries = _int(data, "story_attempts", 1, 999)
+        writes.append(lambda: write_setting("story_attempts", tries,
+                                            "Story: stop after losing one battle this many times in a row"))
     if "input_mode" in data:
         mode = data["input_mode"]
         if mode not in ("automatic", "cursor"):

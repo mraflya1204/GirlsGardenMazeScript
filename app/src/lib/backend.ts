@@ -25,6 +25,7 @@ export interface Config {
   log_keep: number;
   input_mode: "automatic" | "cursor";
   check_updates: boolean;
+  story_attempts: number;   // Story: stop after this many lost battles on one node
 }
 export interface SessionInfo {
   name: string;            // 2026-12-14_01-10-17.log
@@ -44,7 +45,7 @@ export interface Release { tag: string; size: number }
 
 export interface Backend {
   info(): Promise<AppInfo>;
-  start(): Promise<void>;
+  start(story?: boolean): Promise<void>;   // story: Main Quest instead of Maze Dive
   stop(why?: string): Promise<void>;
   running(): Promise<boolean>;
   /** A line of the bot's output (or the window's own "--- … ---" note). */
@@ -75,7 +76,7 @@ async function tauriBackend(): Promise<Backend> {
   const { listen } = await import("@tauri-apps/api/event");
   return {
     info: () => invoke("app_info"),
-    start: () => invoke("start_bot"),
+    start: (story) => invoke("start_bot", { story: !!story }),
     stop: (why = "") => invoke("stop_bot", { why }),
     running: () => invoke("bot_running"),
     onLine: (cb) => void listen<string>("bot-line", (e) => cb(e.payload)),

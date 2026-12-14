@@ -2,7 +2,7 @@
 
     .venv/bin/python tests/regression.py [screenshot.png ...]
 
-For each screenshot (default: all of reference/): which screen the bot recognises, then
+For each screenshot (default: all of reference/, and reference/story/ in Story mode): which screen the bot recognises, then
 every click it would make, or the reason it would stop. Nothing touches the game: the
 screenshot stands in for the live screen, and clicks are only recorded. Run it before and
 after a change and compare the output to see exactly which screens behave differently.
@@ -27,12 +27,12 @@ class _NoGame:
 class OfflineBot(b.Bot):
     """The real bot, with the screen frozen on one screenshot and clicks recorded."""
 
-    def __init__(self, img):
+    def __init__(self, img, story=False):
         real_game = b.Game
         b.Game = _NoGame  # don't touch the display
         try:
             settings, relics, supports, helpers = b.load_config()
-            super().__init__(settings, relics, supports, helpers)
+            super().__init__(settings, relics, supports, helpers, story=story)
         finally:
             b.Game = real_game
         self.img = img
@@ -65,7 +65,7 @@ def replay(path):
     img = cv2.imread(str(path))
     if img is None:
         return [f"{path.name}: unreadable"]
-    bot = OfflineBot(img)
+    bot = OfflineBot(img, story=path.parent.name == "story")  # reference/story/: Story mode
     screen = bot.identify(img)
     out = [f"{path.name} -> {screen or 'unknown'}"]
     if screen is None:
@@ -97,7 +97,8 @@ def replay(path):
 
 def main(paths):
     logging.disable(logging.CRITICAL)
-    files = [Path(p) for p in paths] or sorted((ROOT / "reference").glob("*.png"))
+    files = [Path(p) for p in paths] or (sorted((ROOT / "reference").glob("*.png"))
+                                         + sorted((ROOT / "reference" / "story").glob("*.png")))
     for f in files:
         print("\n".join(replay(f)))
 

@@ -108,7 +108,7 @@ nav button[aria-selected="true"] { background: linear-gradient(135deg, var(--pin
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
 
 /* ------------------------------------------------------------------ Dive */
-#dive { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); grid-template-rows: 1fr auto; gap: 22px 22px; }
+#dive, #story { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); grid-template-rows: 1fr auto; gap: 22px 22px; }
 .scene { padding: 12px; display: flex; }
 .cg { position: relative; flex: 1; border-radius: 18px; overflow: hidden; min-height: 0;
   background: repeating-linear-gradient(-45deg, rgba(255,255,255,.5) 0 14px, transparent 14px 28px), linear-gradient(135deg, var(--pink-soft), #e4dcff);
@@ -435,7 +435,7 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 /* small windows (down to the 1024 x 700 minimum) */
 @media (max-height: 820px), (max-width: 1280px) {
   .app { padding: 12px 52px 14px 18px; gap: 14px; }
-  #dive, .counters { gap: 14px; }
+  #dive, #story, .counters { gap: 14px; }
   .talk { padding: 14px 20px; gap: 18px; }
   .portrait { width: 84px; height: 84px; }
   .portrait img { width: 68px; height: 68px; }
@@ -452,7 +452,7 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
   .menucard { grid-template-columns: 40px 104px auto 1fr auto; gap: 12px; padding: 12px 14px; }
   .menucard .order { font-size: 28px; }
   .menucard .mname { font-size: 17px; }
-  #dive { grid-template-rows: minmax(0, 1fr) auto; }
+  #dive, #story { grid-template-rows: minmax(0, 1fr) auto; }
   .counters, .counter { min-height: 0; }
   .counter { padding: 16px 20px; }
   .where-card { padding-left: 24px; gap: 4px; }
@@ -477,7 +477,7 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
   .stepnum { width: 70px; font-size: 28px; }
   .optcard .inline { margin-left: 0; gap: 10px; }
 }
-#log, #settings, #history, .pagewrap, .screen > * { min-width: 0; }
+#story, #log, #settings, #history, .pagewrap, .screen > * { min-width: 0; }
 .small-btn, .btn { white-space: nowrap; }
 .pagewrap > section > .page, .support { min-height: 0; }
 .support .form { overflow: auto; min-height: 0; }
@@ -498,3 +498,21 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
   .list.icons .row { padding: 3px 16px; }
   .relicname img { width: 28px; height: 28px; }
 }
+
+/* Story: a film strip where Dive has the route trail, and the node's kind / tries */
+.film { position: relative; display: flex; gap: 6px; align-items: center; margin-top: 18px; padding: 8px 10px;
+  border-radius: 10px; background: var(--ink-soft); width: max-content; max-width: 100%; }
+.film::before, .film::after { content: ""; position: absolute; left: 8px; right: 8px; height: 3px;
+  background: repeating-linear-gradient(90deg, var(--panel-solid) 0 6px, transparent 6px 12px); opacity: .7; }
+.film::before { top: 2px; } .film::after { bottom: 2px; }
+.film i { width: 26px; height: 18px; border-radius: 3px; background: var(--lav); opacity: .45; }
+.film i.on { background: var(--pink); opacity: 1; box-shadow: 0 0 10px var(--pink-glow); }
+.film.rolling i { animation: filmroll 1.6s steps(1) infinite; }
+.film.rolling i:nth-child(2n) { animation-delay: .4s; }
+.film.rolling i:nth-child(3n) { animation-delay: .8s; }
+@keyframes filmroll { 0%, 100% { opacity: .45; } 50% { opacity: .9; } }
+.film-jp { margin-left: 8px; color: var(--panel-solid); font-family: var(--symbols); font-size: 14px; letter-spacing: 2px; }
+.story-kind { font-family: var(--symbols); font-size: 26px; color: var(--pink); }
+.tries { position: absolute; bottom: 14px; left: 18px; font-size: 13px; font-weight: 700; color: var(--peach);
+  border: 2px solid var(--peach); border-radius: var(--r-pill); padding: 2px 10px; }
+@media (prefers-reduced-motion: reduce) { .film.rolling i { animation: none; } }

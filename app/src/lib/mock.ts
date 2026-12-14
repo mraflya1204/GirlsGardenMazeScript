@@ -8,7 +8,10 @@ const FRAMES: Record<string, string> = {
   victory: "battle_victory.png", select_relic: "select_relic.png", select_route: "maze_route.png",
   event_result: "event_result.png", search_results: "maze_finish.png", shop: "shop_typegear.png",
   loading: "loading.png", support_select: "support_select.png",
+  story_menu: "story/menu_battle.png", story_scene: "story/scene_skip_on.png", story_choice: "story/choice.png",
+  story_reward: "story/reward.png", squad: "story/squad_helper_picked.png", level_up: "story/level_up.png",
 };
+const STORY_FRAMES: Record<string, string> = { quest_prep: "story/prep_ready.png", battle: "story/battle.png", victory: "story/victory.png" };
 const RELICS = ["Omega Mineral", "Tatsumiya Collector", "Silent Device", "Battle Sync", "Vital Core", "Phase Shift"];
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
 const at = (x: number, y: number) => `at (${x}, ${y}) (pressed (${x + 3}, ${y - 2}))`;
@@ -38,6 +41,27 @@ function runScript(n: number, floors = 15): string[] {
   return s;
 }
 
+function storyScript(chapter: number, node: number, cleared: number): string[] {
+  const id = `${chapter}-${node}`;
+  const s = ["screen: story_menu"];
+  if (cleared) s.push(`=== node ${chapter}-${node === 1 ? 8 : node - 1} cleared · nodes ${cleared} ===`);
+  if (node % 3 === 1) {
+    s.push(`story node ${id} (cutscene)`, `click Play Scenario ${at(1670, 935)}`, "screen: loading", "screen: story_scene",
+      `click the scene menu ${at(1860, 60)}`, `click Skip (fast play) ${at(1303, 60)}`);
+    if (Math.random() < 0.5) s.push("screen: story_choice", `click top choice "Never mind that, just rest for now." ${at(1440, 443)}`, "screen: story_scene");
+    s.push("screen: loading", "screen: story_reward", `click OK (reward) ${at(960, 904)}`);
+  } else {
+    s.push(`story node ${id} (battle)`, `click Start Quest ${at(1670, 935)}`, "screen: quest_prep", `click Add Helper ${at(854, 836)}`,
+      "screen: squad", "team elements: Orange 3, Purple 1, Yellow 1 — helper 1 (Orange)", `click helper 1 (Orange) ${at(1112, 383)}`,
+      `click OK (squad) ${at(1685, 940)}`, "screen: quest_prep", `click Deploy ${at(1685, 946)}`, "screen: battle", `click Skip ${at(1809, 93)}`);
+    if (Math.random() < 0.3) s.push("screen: defeat", `battle lost on ${id} (1 of 10 tries)`, `click Next (defeat) ${at(1677, 931)}`, "screen: story_menu",
+      `story node ${id} (battle)`, `click Start Quest ${at(1670, 935)}`, "screen: quest_prep", `click Deploy ${at(1685, 946)}`, "screen: battle");
+    s.push("screen: victory", `click Next ${at(1677, 931)}`);
+    if (Math.random() < 0.2) s.push("screen: level_up", `click outside the LEVEL UP pop-up ${at(1750, 130)}`);
+  }
+  return s;
+}
+
 const now = () => new Date().toTimeString().slice(0, 8);
 const stamp = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${d.toTimeString().slice(0, 8)}`;
 
@@ -59,11 +83,13 @@ export function mockBackend(): Backend {
   const speed = +(q.get("speed") || 700);
   const lines: ((l: string) => void)[] = [], exits: ((c: number | null) => void)[] = [], frames: ((s: string, u: string) => void)[] = [];
   let timer: ReturnType<typeof setInterval> | null = null, queue: string[] = [], run = 0, runs = 0, ore = 0, started = new Date();
+  let story = false, node = 2;
   const emit = (msg: string) => {
     const line = msg.startsWith("--- ") ? msg : `${now()}  ${msg}`;
     lines.forEach((cb) => cb(line));
     const sc = /^screen: (\S+)/.exec(msg);
-    if (sc && FRAMES[sc[1]]) setTimeout(() => frames.forEach((cb) => cb(sc[1], `/dev-reference/${FRAMES[sc[1]]}`)), 150);
+    const pic = sc && ((story && STORY_FRAMES[sc[1]]) || FRAMES[sc[1]]);
+    if (sc && pic) setTimeout(() => frames.forEach((cb) => cb(sc[1], `/dev-reference/${pic}`)), 150);
     const r = /=== run (\d+) finished — Tatsumiya Ore final total: (\d+)/.exec(msg);
     if (r) { runs = +r[1]; ore += +r[2]; }
   };
@@ -71,7 +97,8 @@ export function mockBackend(): Backend {
     if (timer) clearInterval(timer);
     timer = null;
     emit(`STOPPED: ${reason}`);
-    emit(`runs completed: ${runs}, Tatsumiya Ore earned: ${ore}`);
+    emit(story ? `story nodes cleared: ${run}` : `runs completed: ${runs}, Tatsumiya Ore earned: ${ore}`);
+    if (story) { runs = run; ore = 0; }
     const secs = Math.round((Date.now() - started.getTime()) / 1000);
     emit(`=== session end ${stamp(new Date())} · duration ${Math.floor(secs / 3600)}:${String(Math.floor(secs % 3600 / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")} · runs ${runs} · Ore ${ore} · code 0 · exit: ${reason} ===`);
     exits.forEach((cb) => cb(0));
@@ -91,17 +118,20 @@ export function mockBackend(): Backend {
       { name: "Midsummer Mermaid", owner: "", rarity: "Any", type: "EN", attribute: "Shy" },
     ],
     area_step: 20, exit_early: true, exit_after_deaths: 2, stop_key: "End", log_keep: 50, input_mode: "automatic", check_updates: true,
+    story_attempts: 10,
   };
   const b: Backend = {
     info: async () => ({ version: "dev", root: "(mock)", platform: "browser" }),
-    start: async () => {
+    start: async (st) => {
       if (timer) return;
-      started = new Date(); run = 0; runs = 0; ore = 0;
+      started = new Date(); run = 0; runs = 0; ore = 0; story = !!st; node = 2;
       const name = fileOf(stamp(started));
       queue = [`=== session start ${stamp(started)} · R.A.M.I. dev · dry run off · file ${name} ===`,
         "settings: control automatic · exit early after 2 deaths · floor step 20 · stop key End · keep 50 logs",
+        ...(story ? ["mode: story — Main Quest, node after node (gives up after 10 lost battles on one node)"] : []),
         "bot started — press End in the game (or run stop.sh / Ctrl+C) to stop"];
       timer = setInterval(() => {
+        if (!queue.length && story) { queue = storyScript(7, node, run); run++; node = node % 8 + 1; }
         if (!queue.length) queue = runScript(++run);
         emit(queue.shift()!);
       }, speed);
@@ -140,6 +170,6 @@ export function mockBackend(): Backend {
     onUpdateProgress: (cb) => { progressCb = cb; },
     ask: async (message) => window.confirm(message),
   };
-  if (q.get("autostart")) setTimeout(() => b.start(), 300);
+  if (q.get("autostart")) setTimeout(() => b.start(q.get("tab") === "story"), 300);
   return b;
 }

@@ -11,7 +11,7 @@ export const FIELDS: Record<Page, (keyof Config)[]> = {
   routes: ["route"],
   shop: ["shop"],
   support: ["borrow", "units"],
-  general: ["area_step", "exit_early", "exit_after_deaths", "stop_key", "log_keep"],
+  general: ["area_step", "exit_early", "exit_after_deaths", "story_attempts", "stop_key", "log_keep"],
 };
 
 const pick = (c: Config, page: Page) => JSON.stringify(FIELDS[page].map((k) => c[k]));

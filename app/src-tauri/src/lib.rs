@@ -241,14 +241,15 @@ fn pump<R: Runtime>(stream: impl Read, app: &AppHandle<R>, state: &Arc<Mutex<Bot
 }
 
 #[tauri::command]
-fn start_bot<R: Runtime>(app: AppHandle<R>, st: State<Rami>) -> Result<(), String> {
+fn start_bot<R: Runtime>(app: AppHandle<R>, st: State<Rami>, story: Option<bool>) -> Result<(), String> {
     let root = st.root.clone();
     let mut bot = st.bot.lock().unwrap();
     if bot.child.is_some() || bot.closing {
         return Ok(());
     }
     let _ = fs::remove_file(root.join("STOP"));
-    let mut child = bot_command(&root, &[])
+    let args: &[&str] = if story.unwrap_or(false) { &["--story"] } else { &[] };
+    let mut child = bot_command(&root, args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
@@ -684,7 +685,7 @@ log "=== session end 2026-01-01 10:00:09 · duration 0:00:09 · runs 1 · Ore 13
     fn a_session_start_to_clean_stop() {
         let (app, root, seen) = setup("rami-test-clean");
         let h = app.handle().clone();
-        start_bot(h.clone(), app.state()).unwrap();
+        start_bot(h.clone(), app.state(), None).unwrap();
         assert!(wait_for(&seen, "session start", 5), "{:?}", seen.lock().unwrap());
         assert!(wait_for(&seen, "a line on stdout", 5));
         assert!(wait_for(&seen, "frame", 5), "the results picture is shown");
@@ -708,7 +709,7 @@ log "=== session end 2026-01-01 10:00:09 · duration 0:00:09 · runs 1 · Ore 13
     fn a_bot_that_wont_stop_is_ended_and_its_footer_written() {
         let (app, root, seen) = setup("rami-test-stubborn");
         fs::write(root.join("stubborn"), "").unwrap();
-        start_bot(app.handle().clone(), app.state()).unwrap();
+        start_bot(app.handle().clone(), app.state(), None).unwrap();
         assert!(wait_for(&seen, "run 1 finished", 5));
         stop_bot(app.handle().clone(), app.state(), String::new());
         assert!(wait_for(&seen, "no clean stop", 20), "{:?}", seen.lock().unwrap());
