@@ -32,6 +32,7 @@ SKIP_BTN = (1303, 60)
 CHOICE_AREA = (1000, 350, 880, 330)           # where the two pink choice buttons appear
 STORY_BUTTON_REGION = (1500, 870, 400, 120)   # Play Scenario / Start Quest
 STORY_NODE_REGION = (1560, 838, 220, 56)      # the pink "7-3" above that button
+TAP_CONTINUE = (1490, 884)          # the chapter preview's "Tap to continue"
 LEVEL_UP_DISMISS = (1750, 130)                # outside the LEVEL UP pop-up
 BOTTOM_BUTTONS = (1500, 880, 420, 122)        # Deploy / OK
 TEAM_GRID = (90, 560, 890, 320)               # the six girls on the Squad screen
@@ -63,6 +64,9 @@ STORY_SCREENS = [
     ("story_menu", "title_main_quest", TITLE_REGION),
     ("squad", "title_squad", TITLE_REGION),
     ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
+    # end of a chapter: a preview of the next one, "Tap to continue"
+    ("chapter_preview", "story_tap_continue", (1150, 800, 700, 160)),
+    ("chapter_preview", "story_main_story", (1200, 100, 600, 140)),
     ("loading", "sys_loading", (760, 300, 400, 400)),
 ]
 STORY_NAMES = {n for n, _, _ in STORY_OVERLAYS + STORY_SCREENS} | {"story_choice"}
@@ -126,7 +130,10 @@ class StoryMixin:
         for name, tpl, region in STORY_OVERLAYS:
             if v.match(img, tpl, region)[0] >= 0.8:
                 return name
-        if choice_buttons(img):
+        # a choice is drawn over a cutscene, whose corner button shows: a pink fade between
+        # screens has no corner button
+        in_scene = max(v.match(img, t, SCENE_CORNER)[0] for t in ("story_scene_btn", "story_scene_close")) >= 0.8
+        if in_scene and choice_buttons(img):
             return "story_choice"
         best, best_score = None, 0.0
         for name, tpl, region in STORY_SCREENS:
@@ -142,6 +149,7 @@ class StoryMixin:
             "quest_prep": self.on_story_prep, "squad": self.on_squad,
             "battle": self.on_battle, "victory": self.on_story_victory, "defeat": self.on_story_defeat,
             "level_up": self.on_level_up, "loading": lambda img: True,
+            "chapter_preview": self.on_chapter_preview,
             "sale_popup": self.on_sale_popup,
         }
 
@@ -286,6 +294,10 @@ class StoryMixin:
             from .bot import Stop
             raise Stop(f"lost {self.node or 'this node'} {self.node_losses} times in a row", False)
         self.click(pos, "defeat", "Next (defeat)")
+        return True
+
+    def on_chapter_preview(self, img):
+        self.click(TAP_CONTINUE, "chapter_preview", "Tap to continue (next chapter)")
         return True
 
     def on_level_up(self, img):

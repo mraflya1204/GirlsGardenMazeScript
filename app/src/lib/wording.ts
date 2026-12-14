@@ -30,6 +30,7 @@ export const SCREEN_NAMES: Record<string, string> = {
   story_reward: "Reward",
   squad: "Choosing a helper",
   level_up: "Level up!",
+  chapter_preview: "Next chapter",
   unknown: "Detecting…",
 };
 
@@ -41,7 +42,7 @@ export const SCREEN_TAGS: Record<string, string> = {
   helper_list: "ヘルパー", search_results: "リザルト", exit_dialog: "終了", quit_ore_dialog: "確認",
   sale_popup: "セール", unknown: "検出中",
   story_menu: "メインクエスト", story_scene: "シナリオ", story_choice: "選択肢", story_reward: "報酬",
-  squad: "編成", level_up: "レベルアップ",
+  squad: "編成", level_up: "レベルアップ", chapter_preview: "次章",
 };
 
 export type Kind = "action" | "run" | "screen" | "warning" | "error" | "stopped" | "resumed" | "info" | "divider" | "note";
@@ -166,6 +167,7 @@ const ACTIONS: [RegExp, string, string[]][] = [
   [/Start Quest/, "(•̀ᴗ•́)و", ["Battle time! Easy~", "Let's beat them up♡"]],
   [/OK \(reward\)/, "☆", ["Free gems! Mine~", "Yoink♡"]],
   [/OK \(squad\)/, "(｡•ᴗ•｡)", ["Team's ready~"]],
+  [/next chapter/, "(ﾉ◕ヮ◕)ﾉ*:･ﾟ✧", ["New chapter! Thanks to me, obviously♡", "Next chapter~ Keep up, zako♡"]],
   [/LEVEL UP/, "✧", ["Level up! Thank me later♡"]],
   [/relic/i, "♡", ["Mine now♡", "Shiny~ I'm keeping it", "Good pick. Obviously"]],
   [/Skip|speed/i, "(￣▽￣)", ["Boring. Skip~", "Too slow, skipping♡", "Who watches all that?"]],
