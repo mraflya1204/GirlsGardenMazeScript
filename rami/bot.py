@@ -38,6 +38,8 @@ class Stop(Exception):
 
 # ---------------------------------------------------------------- screen recognition
 # (screen name, template that identifies it, where to look for it)
+PREPARE_REGION = (1480, 760, 440, 130)   # Prepare, on the Maze Dive menu
+
 SCREENS = [
     ("battle", "hud_battle_turn", (1300, 0, 620, 80)),
     # Not the big VICTORY title: the MVP's artwork (e.g. a mech) can cover it.
@@ -127,6 +129,7 @@ ROUTE_COLUMN_HALF_WIDTH = 150
 # Shop
 ORE_REGION = (1660, 55, 170, 50)
 MENU = {"daily": (115, 322), "type_gear": (115, 441), "mining": (115, 560), "artifacts": (115, 679)}
+MENUS_SHOWN = {"daily": "Daily", "type_gear": "Type Gear", "mining": "Mining", "artifacts": "Artifacts"}
 TYPE_TABS = {"Physical": (412, "gear_tab_physical_active"),   # same tabs in Type Gear and Artifacts
              "EN": (625, "gear_tab_en_active"),
              "Agile": (838, "gear_tab_agile_active")}
@@ -345,6 +348,10 @@ class Bot:
             score, _ = v.match(img, tpl, region)
             if score > best_score:
                 best, best_score = name, score
+        if best == "shop" and best_score >= 0.8 and v.find(img, "btn_prepare", PREPARE_REGION, 0.8):
+            # After the shop's Done the Maze Dive menu can keep the "Tune-up" header: the
+            # Prepare button (never in the shop) says which screen it really is.
+            return "maze_dive"
         return best if best_score >= 0.8 else None
 
     @staticmethod
@@ -771,7 +778,11 @@ class Bot:
         return False
 
     def on_exit_dialog(self, img):
-        """After Suspend: always End Dive (never Suspend Dive or Cancel)."""
+        """After Suspend: always End Dive (never Suspend Dive or Cancel). The dialog slides in,
+        and a press while it's still moving is ignored: wait for it to hold still first."""
+        img = self.still_look()
+        if self.identify(img) != "exit_dialog":
+            return True  # it went away meanwhile: look again
         pos = v.find(img, "btn_end_dive", (1100, 700, 350, 120), 0.8)
         if pos:
             self.click(pos, "exit_dialog", "End Dive")
@@ -909,7 +920,7 @@ class Bot:
 
     def on_maze_dive(self, img):
         self.party_peak = 0  # a new run starts from here
-        pos = v.find(img, "btn_prepare", (1480, 760, 440, 130), 0.8)
+        pos = v.find(img, "btn_prepare", PREPARE_REGION, 0.8)
         if pos and self.raise_area:
             self.raise_start_area(img)
             return True  # look again before Prepare
@@ -929,6 +940,18 @@ class Bot:
     # ------------------------------------------------------------ shop
     def ore(self, img):
         return v.ocr_int(img, ORE_REGION)
+
+    def still_look(self, tries=10):
+        """Look until two pictures half a second apart are the same (an animation finished)."""
+        prev, img = None, None
+        for _ in range(tries):
+            img = self.look()
+            small = cv2.resize(cv2.cvtColor(img, cv2.COLOR_BGR2GRAY), (96, 50)).astype(np.int16)
+            if prev is not None and np.abs(small - prev).mean() <= 2.0:
+                break
+            prev = small
+            self.wait(0.5)
+        return img
 
     def shop_look(self):
         """Look at the screen, closing pop-ups until the shop is visible again."""
@@ -961,13 +984,19 @@ class Bot:
                 break
             prev = small
             self.wait(0.5)
-        self.click(MENU[key], "shop", f"menu {key}")
-        for _ in range(6):  # give the menu time to switch before touching its tabs
-            if self.menu_active(self.shop_look(), key):
-                return
-            self.wait(0.5)
+        if self.menu_active(self.shop_look(), key):
+            return  # already open
+        for _ in range(3):
+            self.click(MENU[key], "shop", f"menu {key}")
+            for _ in range(6):  # give the menu time to switch before touching its tabs
+                if self.menu_active(self.shop_look(), key):
+                    return
+                self.wait(0.5)
+        raise Stop(f"could not open the {MENUS_SHOWN.get(key, key)} menu", True)
 
     def open_type_tab(self, name, x, active_tpl):
+        if v.match(self.shop_look(), active_tpl, (300, 140, 660, 70))[0] > 0.8:
+            return  # already showing
         for _ in range(3):
             self.click((x, TAB_Y), "shop", f"tab {name}")
             img = self.shop_look()
@@ -1012,6 +1041,7 @@ class Bot:
         (`slots`: which items and in what order, default all, first to last).
         Sets self.not_maxed if any item isn't maxed. Returns False once the Ore is gone."""
         self.open_menu(key)
+        short = False   # an item said "Not enough materials": the Ore is as good as spent
         for tab in (tabs or [None]):
             if tab:
                 self.open_type_tab(tab, *TYPE_TABS[tab])
@@ -1027,6 +1057,7 @@ class Bot:
                     b, g, r = v.mean_bgr(img, slot_btn_region(i))
                     if r < 80 and g > 130 and b > 130:  # teal "Not enough materials"
                         self.not_maxed = True
+                        short = True
                         break
                     self.click(SLOTS[i], "shop", f"{key} {tab or ''} item {i + 1} (ore {ore})")
                     after = self.shop_look()
@@ -1035,6 +1066,11 @@ class Bot:
                         log.info("item %d didn't change after clicking — moving on", i + 1)
                         self.not_maxed = True
                         break
+            if short:
+                # This tab's other items were checked on the way (no extra taps); switching
+                # tabs and menus with too little Ore only wastes time: on to Done.
+                log.info("not enough Ore for more — done shopping")
+                return False
         return True
 
     def on_shop(self, img):
