@@ -99,6 +99,8 @@ FORBIDDEN = {
     "quest_prep": [TOP_BAR],
     "popup": [TOP_BAR],
 }
+VERIFY_ALSO = {"story_choice": {"story_scene"}}   # what the screen may look like under the pointer
+
 for _screen, _rects in STORY_FORBIDDEN.items():   # Story's screens (rami/story.py)
     FORBIDDEN[_screen] = list(dict.fromkeys(FORBIDDEN.get(_screen, []) + _rects))
 
@@ -305,7 +307,10 @@ class Bot(StoryMixin):
         # a click meant for one screen must never land on the next one.
         verify = None
         if screen in self.screen_names:
-            verify = lambda: self.identify(self.game.capture()) == screen
+            # Hovering can change how a button looks: a highlighted choice no longer reads as a
+            # choice, but the cutscene behind it is the same screen.
+            same = {screen} | VERIFY_ALSO.get(screen, set())
+            verify = lambda: self.identify(self.game.capture()) in same
         # Only press when the game itself is under the pointer; if another window covers it,
         # pause until it's uncovered rather than clicking that window.
         deadline = time.time() + self.s.get("covered_timeout", 120)
