@@ -94,14 +94,15 @@ def choice_buttons(img):
     """The pink choice buttons of a cutscene, as the y of each one's middle (top first)."""
     x, y, w, h = CHOICE_AREA
     hsv = cv2.cvtColor(img[y:y + h, x:x + w], cv2.COLOR_BGR2HSV)
-    pink = (((hsv[..., 0] >= 160) | (hsv[..., 0] <= 5)) & (hsv[..., 1] > 90) & (hsv[..., 1] < 200)
+    # pink, or the deeper red of a highlighted (hovered) choice
+    pink = (((hsv[..., 0] >= 160) | (hsv[..., 0] <= 5)) & (hsv[..., 1] > 90)
             & (hsv[..., 2] > 200)).mean(axis=1) > 0.4
     bands, start = [], None
     for i, on in enumerate(list(pink) + [False]):
         if on and start is None:
             start = i
         elif not on and start is not None:
-            if i - start >= 40:   # a button is ~85 px tall
+            if 40 <= i - start <= 130:   # a button is ~85 px tall (not a red wall)
                 bands.append(y + (start + i) // 2)
             start = None
     return bands if len(bands) >= 2 else []
