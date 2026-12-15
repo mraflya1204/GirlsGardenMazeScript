@@ -31,6 +31,7 @@ SKIP_ICON = (1282, 38, 44, 44)                # ⏭ in the open row: blue = off,
 SKIP_BTN = (1303, 60)
 CHOICE_AREA = (1000, 350, 880, 330)           # where the two pink choice buttons appear
 STORY_BUTTON_REGION = (1500, 870, 400, 120)   # Play Scenario / Start Quest
+STORY_BUTTON_TEXT = (1510, 880, 330, 100)    # the menu button's text (Start Quest, Play Scenario, CLEAR)
 STORY_NODE_REGION = (1560, 838, 220, 56)      # the pink "7-3" above that button
 FALLBACK_ELEMENTS = ("Yellow", "Purple")   # helpers to look for when none matches the team
 TAP_CONTINUE = (1490, 884)          # the chapter preview's "Tap to continue"
@@ -181,6 +182,11 @@ class StoryMixin:
                 self.click(pos, "story_menu", label)
                 self.node_played = True
                 return True
+        # The last node open is cleared and the next is still locked ("Unlocks in …"): the
+        # button says CLEAR, and there is nothing left to play for now.
+        if "CLEAR" in v.ocr(img, STORY_BUTTON_TEXT).upper():
+            from .bot import Stop
+            raise Stop("every open node is cleared (the next one isn't unlocked yet)", False)
         return False
 
     # ------------------------------------------------------------ cutscenes

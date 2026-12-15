@@ -257,6 +257,8 @@ const STOP_HELP: [string[], string, string, string][] = [
     "Restore the game window (not minimised, on this desktop), then press Start.", "Hey! Where did the game go? Bring it back~"],
   [["stayed covered"], "The game stayed covered for too long",
     "Keep the game visible: put R.A.M.I. beside it, not on top. Then press Start.", "You covered the game for ages, so I quit. Hmph♡"],
+  [["every open node is cleared"], "Every open node is cleared",
+    "The next node is still locked (the game shows when it unlocks). Press Start again after that.", "All done~ The next part is still locked, so we wait. Patience, zako♡"],
   [["under maintenance"], "The game is under maintenance",
     "Wait for the maintenance to end (the game shows the end time), then restart the game and press Start.", "Maintenance~ Even the game needs a nap. So do I♡"],
   [["server reset"], "The game is stuck on an empty cave (server reset)",

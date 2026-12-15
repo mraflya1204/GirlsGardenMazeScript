@@ -249,7 +249,7 @@ The Story mode plays the Main Quest, one node after the other. It plays the stor
 
 | Screen | Action |
 |---|---|
-| Main Quest, Story Event | Press *Play Scenario* (cutscene node) or *Start Quest* (battle node). |
+| Main Quest, Story Event | Press *Play Scenario* (cutscene node) or *Start Quest* (battle node). If the button shows *CLEAR* (the next node is locked), stop. |
 | Cutscene | Open the "‹" menu, then switch on fast play (⏭). The ⏭ icon is pink when fast play is on. Fast play does not skip the cutscene: it plays it fast. |
 | Dialogue choice | Press the top choice. |
 | "Obtained reward(s) below:" | Press *OK*. |
@@ -285,6 +285,8 @@ The bot **stops** when:
 - the game shows **"Under Maintenance"**. It saves no screenshot,
 - the game hangs on the empty cave background (a server reset). It saves no screenshot,
 - in Story: it lost the same battle 10 times in a row (the number is a setting).
+- in Story: the button on the menu shows **CLEAR**. This means that you cleared every open node,
+  and the next node is still locked ("Unlocks in …"). Press Start again after the node unlocks.
 
 The bot **pauses** when:
 
