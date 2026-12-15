@@ -64,6 +64,7 @@ STORY_SCREENS = [
     ("story_scene", "story_scene_btn", SCENE_CORNER),
     ("story_scene", "story_scene_close", SCENE_CORNER),
     ("story_menu", "title_main_quest", TITLE_REGION),
+    ("story_menu", "title_story_event", TITLE_REGION),   # an event's story: the same menu
     ("squad", "title_squad", TITLE_REGION),
     ("quest_prep", "title_quest_preparation", (100, 0, 460, 100)),
     # end of a chapter: a preview of the next one, "Tap to continue"

@@ -110,7 +110,8 @@ Run `./install-desktop.sh` again after you move the folder.
 ### Start
 
 1. Open the game.
-2. For Maze Dive: go to any Maze Dive screen. For Story: open the Main Quest menu.
+2. For Maze Dive: go to any Maze Dive screen. For Story: open the Main Quest menu or the Story
+   Event menu.
 3. Put the window **next to** the game, not on top of it. If the window covers the game, the bot
    pauses. It does not press a window that is not the game.
 4. Select the **Dive** tab or the **Story** tab, then press **Start** (Ctrl+Enter).
@@ -239,15 +240,16 @@ A **support unit** is a unit that you borrow from another player after a boss in
 
 ![The Story tab of R.A.M.I.](docs/images/tab-story.webp)
 
-The Story mode plays the Main Quest, one node after the other.
+The Story mode plays the Main Quest, one node after the other. It plays the story of an event
+(the **Story Event** menu) in the same way.
 
-1. Open the Main Quest menu in the game. Select Normal or Hard yourself: the bot never changes
+1. Open the Main Quest menu or the Story Event menu in the game. Select Normal or Hard yourself: the bot never changes
    the difficulty.
 2. Select the **Story** tab in the window, then press **Start**.
 
 | Screen | Action |
 |---|---|
-| Main Quest | Press *Play Scenario* (cutscene node) or *Start Quest* (battle node). |
+| Main Quest, Story Event | Press *Play Scenario* (cutscene node) or *Start Quest* (battle node). |
 | Cutscene | Open the "‹" menu, then switch on fast play (⏭). The ⏭ icon is pink when fast play is on. Fast play does not skip the cutscene: it plays it fast. |
 | Dialogue choice | Press the top choice. |
 | "Obtained reward(s) below:" | Press *OK*. |
