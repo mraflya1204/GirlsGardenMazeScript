@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="330" viewBox="0 0 960 330" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>How R.A.M.I. works: it looks at the game, recognises the screen, decides on an action and presses, then looks again</title>
+  <defs>
+    <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="8" markerHeight="8" orient="auto">
+      <path d="M0 0 L10 5 L0 10 z" fill="#e64b8b"/>
+    </marker>
+  </defs>
+  <rect width="960" height="330" rx="18" fill="#fff7fb"/>
+
+  <g text-anchor="middle">
+    <!-- 1 Look -->
+    <rect x="30" y="40" width="190" height="150" rx="16" fill="#ffffff" stroke="#f3a6c8" stroke-width="2"/>
+    <circle cx="125" cy="40" r="18" fill="#e64b8b"/><text x="125" y="46" font-size="17" font-weight="700" fill="#fff">1</text>
+    <text x="125" y="90" font-size="22" font-weight="700" fill="#3a2440">Look</text>
+    <text x="125" y="122" font-size="14" fill="#5b4763">Capture a picture</text>
+    <text x="125" y="141" font-size="14" fill="#5b4763">of the game window</text>
+    <text x="125" y="160" font-size="14" fill="#5b4763">(several per second)</text>
+
+    <!-- 2 Recognise -->
+    <rect x="265" y="40" width="190" height="150" rx="16" fill="#ffffff" stroke="#f3a6c8" stroke-width="2"/>
+    <circle cx="360" cy="40" r="18" fill="#e64b8b"/><text x="360" y="46" font-size="17" font-weight="700" fill="#fff">2</text>
+    <text x="360" y="90" font-size="22" font-weight="700" fill="#3a2440">Recognise</text>
+    <text x="360" y="122" font-size="14" fill="#5b4763">Find known titles and</text>
+    <text x="360" y="141" font-size="14" fill="#5b4763">buttons (templates);</text>
+    <text x="360" y="160" font-size="14" fill="#5b4763">read text (OCR)</text>
+
+    <!-- 3 Decide -->
+    <rect x="500" y="40" width="190" height="150" rx="16" fill="#ffffff" stroke="#f3a6c8" stroke-width="2"/>
+    <circle cx="595" cy="40" r="18" fill="#e64b8b"/><text x="595" y="46" font-size="17" font-weight="700" fill="#fff">3</text>
+    <text x="595" y="90" font-size="22" font-weight="700" fill="#3a2440">Decide</text>
+    <text x="595" y="122" font-size="14" fill="#5b4763">Apply the rule for</text>
+    <text x="595" y="141" font-size="14" fill="#5b4763">this screen and</text>
+    <text x="595" y="160" font-size="14" fill="#5b4763">your settings</text>
+
+    <!-- 4 Press -->
+    <rect x="735" y="40" width="190" height="150" rx="16" fill="#ffffff" stroke="#f3a6c8" stroke-width="2"/>
+    <circle cx="830" cy="40" r="18" fill="#e64b8b"/><text x="830" y="46" font-size="17" font-weight="700" fill="#fff">4</text>
+    <text x="830" y="90" font-size="22" font-weight="700" fill="#3a2440">Press</text>
+    <text x="830" y="122" font-size="14" fill="#5b4763">Check the screen again,</text>
+    <text x="830" y="141" font-size="14" fill="#5b4763">then press the button</text>
+    <text x="830" y="160" font-size="14" fill="#5b4763">(touch or mouse)</text>
+  </g>
+
+  <g stroke="#e64b8b" stroke-width="3" fill="none" marker-end="url(#arrow)">
+    <line x1="222" y1="115" x2="260" y2="115"/>
+    <line x1="457" y1="115" x2="495" y2="115"/>
+    <line x1="692" y1="115" x2="730" y2="115"/>
+    <path d="M830 192 V240 H125 V197"/>
+  </g>
+  <text x="477" y="262" text-anchor="middle" font-size="15" fill="#5b4763">Repeat until you press Stop, or until the bot meets a stop condition</text>
+
+  <g text-anchor="middle">
+    <rect x="120" y="282" width="720" height="34" rx="17" fill="#fde6f0"/>
+    <text x="480" y="304" font-size="14" fill="#8a2d5a">Unknown screen: stop and save a screenshot · Covered game: pause · Maintenance: stop</text>
+  </g>
+</svg>

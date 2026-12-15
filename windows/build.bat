@@ -30,6 +30,9 @@ if exist "%ProgramFiles%\Tesseract-OCR\tesseract.exe" (
 )
 copy /y windows\stop.bat dist\RAMI\ >nul
 copy /y windows\README.txt dist\RAMI\ >nul
+copy /y LICENSE dist\RAMI\LICENSE.txt >nul
+copy /y DISCLAIMER.md dist\RAMI\ >nul
+copy /y THIRD_PARTY_NOTICES.md dist\RAMI\ >nul
 powershell -NoProfile -Command "Compress-Archive -Force -Path dist\RAMI -DestinationPath dist\RAMI-%VER%.zip"
 echo.
 echo Done: dist\RAMI\RAMI.exe  (zip: dist\RAMI-%VER%.zip)

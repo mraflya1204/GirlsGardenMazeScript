@@ -1,9 +1,37 @@
+# Python
 .venv/
 __pycache__/
-logs/
-unknown/
-STOP
+*.pyc
+rami/_version.py
+
+# Build output and caches (recreated by every build)
 build/
 dist/
-rami/_version.py
+app/node_modules/
+app/dist/
+app/src-tauri/target/
+app/src-tauri/gen/
+
+# Files the bot writes while it runs
+logs/
+unknown/
 preview/
+STOP
+
+# Personal data, runtime caches and launcher files
+cache/
+launcher.json
+*.WebView2/
+EBWebView/
+
+# Game screenshots for local tests: they show account and player data
+reference/
+
+# Local notes, plans and tools (not part of the program)
+local/
+mockup/
+tests/autofix/
+REDESIGN_PLAN.md
+UI_PLAN.md
+.claude/
+app/_t*.html

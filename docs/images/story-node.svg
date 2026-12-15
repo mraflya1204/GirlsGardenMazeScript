@@ -1,0 +1,39 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="290" viewBox="0 0 960 290" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>One Story node: from the Main Quest menu, a cutscene node plays fast with the top choice and the reward; a battle node adds a helper, deploys and fights; a lost battle is retried; then the next node</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#e64b8b"/></marker>
+  </defs>
+  <rect width="960" height="290" rx="18" fill="#fff7fb"/>
+  <text x="30" y="36" font-size="17" font-weight="700" fill="#3a2440">One Story node</text>
+
+  <g font-size="15" text-anchor="middle" fill="#3a2440">
+    <rect x="30" y="112" width="140" height="48" rx="24" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="100" y="141">Main Quest</text>
+
+    <!-- cutscene path -->
+    <text x="215" y="62" font-size="13" fill="#8a2d5a" text-anchor="start">Play Scenario</text>
+    <rect x="215" y="72" width="150" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="290" y="99">Fast play ⏭</text>
+    <rect x="395" y="72" width="150" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="470" y="99">Top choice</text>
+    <rect x="575" y="72" width="150" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="650" y="99">Reward: OK</text>
+
+    <!-- battle path -->
+    <text x="215" y="174" font-size="13" fill="#8a2d5a" text-anchor="start">Start Quest</text>
+    <rect x="215" y="184" width="150" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="290" y="211">Add Helper</text>
+    <rect x="395" y="184" width="150" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="470" y="211">Deploy</text>
+    <rect x="575" y="184" width="150" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="650" y="211">Battle</text>
+
+    <rect x="780" y="112" width="150" height="48" rx="24" fill="#fde6f0" stroke="#e64b8b" stroke-width="2"/><text x="855" y="141">Next node</text>
+  </g>
+
+  <g stroke="#e64b8b" stroke-width="2.5" fill="none" marker-end="url(#a)">
+    <path d="M170 128 C190 128 190 94 211 94"/>
+    <path d="M170 144 C190 144 190 206 211 206"/>
+    <line x1="365" y1="94" x2="391" y2="94"/>
+    <line x1="545" y1="94" x2="571" y2="94"/>
+    <line x1="365" y1="206" x2="391" y2="206"/>
+    <line x1="545" y1="206" x2="571" y2="206"/>
+    <path d="M725 94 C755 94 755 128 776 128"/>
+    <path d="M725 206 C755 206 755 144 776 144"/>
+    <path d="M650 230 V258 H470 V232"/>
+  </g>
+  <text x="560" y="278" text-anchor="middle" font-size="13" fill="#8a2d5a">Defeat: Retry (stop after 10 losses in a row by default)</text>
+</svg>

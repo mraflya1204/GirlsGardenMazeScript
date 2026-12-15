@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="960" height="250" viewBox="0 0 960 250" font-family="Segoe UI, Helvetica, Arial, sans-serif">
+  <title>One Maze Dive run: Prepare, Explore, then floor after floor (route, battle, relic), then the results and the Tune-up shop, then the next run</title>
+  <defs>
+    <marker id="a" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 L10 5 L0 10 z" fill="#e64b8b"/></marker>
+  </defs>
+  <rect width="960" height="250" rx="18" fill="#fff7fb"/>
+  <text x="30" y="36" font-size="17" font-weight="700" fill="#3a2440">One Maze Dive run</text>
+
+  <g font-size="15" text-anchor="middle" fill="#3a2440">
+    <rect x="30" y="62" width="120" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="90" y="89">Prepare</text>
+    <rect x="180" y="62" width="120" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="240" y="89">Explore</text>
+
+    <!-- the floor loop -->
+    <rect x="330" y="50" width="380" height="120" rx="18" fill="#fde6f0"/>
+    <text x="520" y="160" font-size="13" fill="#8a2d5a">each floor, until the boss</text>
+    <rect x="345" y="62" width="110" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="400" y="89">Route</text>
+    <rect x="465" y="62" width="110" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="520" y="89">Battle</text>
+    <rect x="585" y="62" width="110" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="640" y="89">Relic</text>
+
+    <rect x="740" y="62" width="90" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="785" y="89">Results</text>
+    <rect x="850" y="62" width="80" height="44" rx="22" fill="#fff" stroke="#f3a6c8" stroke-width="2"/><text x="890" y="89">Shop</text>
+  </g>
+
+  <g stroke="#e64b8b" stroke-width="2.5" fill="none" marker-end="url(#a)">
+    <line x1="150" y1="84" x2="176" y2="84"/>
+    <line x1="300" y1="84" x2="341" y2="84"/>
+    <line x1="455" y1="84" x2="461" y2="84"/>
+    <line x1="575" y1="84" x2="581" y2="84"/>
+    <path d="M640 108 V130 H400 V111"/>
+    <line x1="710" y1="84" x2="736" y2="84"/>
+    <line x1="830" y1="84" x2="846" y2="84"/>
+    <path d="M890 108 V200 H90 V111"/>
+  </g>
+  <text x="490" y="222" text-anchor="middle" font-size="14" fill="#5b4763">The next run starts. When every Tune-up item is maxed, the Start Area goes up first.</text>
+</svg>

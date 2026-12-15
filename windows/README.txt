@@ -1,7 +1,16 @@
 R.A.M.I. (Routine Automation & Maze Intelligence) - Windows
 ==========================================================
 
-A Maze Dive bot for Muv-Luv Girls Garden X: plays Maze Dive on its own, run after run.
+A bot for Muv-Luv Girls Garden X: it plays Maze Dive and the Main Quest story for you.
+
+IMPORTANT - read DISCLAIMER.md (in this folder) before you use R.A.M.I.
+- R.A.M.I. is an unofficial personal project. It has no relation to Muv-Luv Girls
+  Garden X, its developers or publishers, or EROLABS, the distributor of the game.
+- Automation can break the terms of service of the game, and gives an advantage over
+  players who play by hand. Your account can be suspended or banned. In some
+  countries, programs like this one can be illegal.
+- You use R.A.M.I. at your own risk. It comes without any warranty (MIT License,
+  see LICENSE.txt). The author is not responsible for any result.
 
 Needs
 -----

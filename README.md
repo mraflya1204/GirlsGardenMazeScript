@@ -1,219 +1,480 @@
 # R.A.M.I. (Routine Automation & Maze Intelligence)
 
-A Maze Dive bot for Muv-Luv Girls Garden X: plays Maze Dive on its own, run after run, until you
-press the stop key.
+R.A.M.I. plays two parts of the game **Muv-Luv Girls Garden X** for you: **Maze Dive** and the
+**Main Quest** story. It looks at the game window and presses the buttons, until you stop it.
 
-## Run
+![The Dive tab of R.A.M.I. while the bot plays Maze Dive](docs/images/tab-dive.webp)
 
-**With a window** (the game's current screen, Start / Stop, the log, past sessions, settings).
-Build it once (needs Node.js 22+ and Rust; on Linux also the WebKitGTK 4.1 development package),
-then open it:
+> [!CAUTION]
+> **Read [DISCLAIMER.md](DISCLAIMER.md) before you use R.A.M.I.**
+>
+> - R.A.M.I. is an **unofficial** personal project. It has **no relation** to Muv-Luv Girls
+>   Garden X, to its developers or publishers, or to EROLABS, the distributor of the game.
+> - Automation can **break the terms of service** of the game. It gives you an **advantage**
+>   over players who play by hand.
+> - The operators of the game can **suspend or ban your account**. In some countries, programs
+>   like this one can also be **illegal**.
+> - **You use R.A.M.I. at your own risk.** The author is not responsible for any result.
+
+## Contents
+
+- [Words in this document](#words-in-this-document)
+- [How R.A.M.I. works](#how-rami-works)
+- [Requirements](#requirements)
+- [Install](#install)
+- [Start and stop](#start-and-stop)
+- [Control: how the bot presses the game](#control-how-the-bot-presses-the-game)
+- [Maze Dive](#maze-dive)
+- [Story](#story)
+- [When the bot stops or pauses](#when-the-bot-stops-or-pauses)
+- [Buttons that the bot never presses](#buttons-that-the-bot-never-presses)
+- [The window](#the-window)
+- [Settings](#settings)
+- [Files](#files)
+- [Updates](#updates)
+- [Build from the source code](#build-from-the-source-code)
+- [Technical notes](#technical-notes)
+- [Licence](#licence)
+
+## Words in this document
+
+| Word | Meaning |
+|---|---|
+| **The game** | Muv-Luv Girls Garden X (English version). |
+| **The bot** | The part of R.A.M.I. that looks at the game and presses its buttons. |
+| **The window** | The part of R.A.M.I. that you see: you start and stop the bot there, and read what it does. |
+| **Press** | One touch or one mouse click on a button of the game. |
+| **Session** | The time from one Start to the next stop. Each session has one log file. |
+| **Run** | One full Maze Dive, from *Prepare* to the end-of-run shop. |
+| **Node** | One step of the Main Quest, for example `7-3` (chapter 7, node 3). A node is a cutscene or a battle. |
+| **Template** | A small picture of a title or a button of the game (folder `templates/`). The bot finds templates in the game picture to recognise a screen. |
+| **OCR** | Optical character recognition: the bot reads text in the game picture (for example relic names). R.A.M.I. uses Tesseract OCR. |
+| **Unknown screen** | A screen that the bot does not recognise. |
+| **Stop key** | A keyboard key that stops the bot. The default is **End**. |
+
+## How R.A.M.I. works
+
+![How R.A.M.I. works: look, recognise, decide, press, then repeat](docs/images/how-it-works.svg)
+
+1. The bot captures a picture of the game window.
+2. The bot recognises the screen: it finds templates and reads text with OCR.
+3. The bot decides on an action. Each screen has one rule. Your settings change some rules.
+4. The bot checks the screen again, then presses. If the screen changed, the bot cancels the press.
+   Thus a press for one screen never goes to the next screen.
+
+The bot does not change the game's files. It does not read the game's memory or its network
+traffic. This does **not** make it safe: see [DISCLAIMER.md](DISCLAIMER.md).
+
+## Requirements
+
+- The game, at a resolution of **1920 × 1002** or a smaller size with the same shape.
+- **Windows 10 or 11**, or **Linux**.
+- On Windows: Microsoft Edge WebView2. Windows 11 and an up-to-date Windows 10 have it.
+  Other systems: get the "Evergreen Bootstrapper" from
+  <https://developer.microsoft.com/microsoft-edge/webview2/>.
+- Tesseract OCR. The Windows release includes it.
+- On Linux: KDE Plasma on Wayland for Automatic control, or gamescope (see
+  [Control](#control-how-the-bot-presses-the-game)).
+
+## Install
+
+### Windows
+
+1. Download `RAMI-<version>.zip` from the latest release on GitHub.
+2. Unzip it into a folder of your choice.
+3. Open `RAMI.exe`.
+
+If the folder has no `tesseract` subfolder, install Tesseract OCR from
+<https://github.com/UB-Mannheim/tesseract/wiki> into its default folder
+(`C:\Program Files\Tesseract-OCR`). R.A.M.I. finds it there.
+
+Run the game in **windowed mode**. When the bot starts, it resizes the game window to the
+1920 × 1002 shape. To stop this, set `fit_game_window: false` in `config\settings.yaml`.
+
+The folders `config\`, `logs\` and `unknown\` are next to `RAMI.exe`.
+
+### Linux
+
+R.A.M.I. runs from the source code on Linux. See [Build from the source code](#build-from-the-source-code).
+Then:
 
 ```sh
+./gui.sh                # open the window
+./install-desktop.sh    # optional: add R.A.M.I. to the app menu, with its name and icon
+```
+
+Run `./install-desktop.sh` again after you move the folder.
+
+## Start and stop
+
+### Start
+
+1. Open the game.
+2. For Maze Dive: go to any Maze Dive screen. For Story: open the Main Quest menu.
+3. Put the window **next to** the game, not on top of it. If the window covers the game, the bot
+   pauses. It does not press a window that is not the game.
+4. Select the **Dive** tab or the **Story** tab, then press **Start** (Ctrl+Enter).
+
+### Stop
+
+Do one of these:
+
+- Press **Stop** in the window. The bot finishes its current step, then stops. If the bot does
+  not stop in 15 seconds, the window ends it.
+- Press the **stop key** (default: End) while the game window or the R.A.M.I. window is active.
+  To change the key, go to Settings → General.
+- Run `./stop.sh` (Linux) or `stop.bat` (Windows). On KDE, you can bind `stop.sh` to a global
+  shortcut: System Settings → Keyboard → Shortcuts → Add New → Command or Script.
+- Press Ctrl+C in the terminal, if you started the bot from a terminal.
+
+### From a terminal
+
+```sh
+.venv/bin/python -m rami            # play Maze Dive
+.venv/bin/python -m rami --story    # play the Main Quest
+.venv/bin/python -m rami --dry-run  # recognise screens and log the presses, but do not press
+```
+
+## Control: how the bot presses the game
+
+Select **Automatic** or **Cursor** next to the Stop button. You can also set `input_mode` in
+`config/settings.yaml`. The change applies at the next Start.
+
+- **Automatic** (default): the bot presses the game with touch input. It does not move your
+  mouse, so you can use the computer at the same time.
+  - The spots that the bot presses must be visible.
+  - On Linux, the bot pauses while another window covers a spot.
+  - On Windows, the bot shows the game for a short time, but does not take the keyboard focus.
+  - If touch input does not work, or stops working, the bot writes this in the log and uses
+    the mouse cursor.
+- **Cursor**: the bot moves your real mouse pointer. Do not use the mouse while the bot runs.
+
+### In the background (Linux with gamescope)
+
+If the game runs inside gamescope, the bot plays it without any effect on your desktop. You can
+cover or minimise the gamescope window. The Automatic | Cursor switch has no effect then.
+
+Set up gamescope in Heroic:
+
+1. Open the game's Settings → Gamescope.
+2. Select *Enables Upscaling*.
+3. Set the game resolution and the upscale resolution to **1920 × 1002**.
+4. Keep *Force Grab Cursor* off.
+
+The bot finds the game inside gamescope automatically. The log then shows `control: background …`.
+This mode needs `gst-launch-1.0` with the PipeWire plugin (package `gst-plugin-pipewire`).
+The stop key works while the gamescope window has the focus.
+
+## Maze Dive
+
+![One Maze Dive run: Prepare, Explore, then route, battle and relic on each floor, then results and shop](docs/images/maze-run.svg)
+
+The bot plays one run after the other. On each screen, it does this:
+
+| Screen | Action |
+|---|---|
+| Maze Dive | Press *Prepare*. |
+| Quest Preparation | Press *Explore*. |
+| Battle | Set the speed to x3. Press *Skip* when it is available. Otherwise, wait. |
+| Victory, Defeat, Search Results | Press *Next*. |
+| Select Relic | Take the first relic from your relic list (Settings → Relics). If no relic from the list is offered, take the middle card. |
+| Select Route | See [Route choice](#route-choice). |
+| Event with SELECT buttons | Press the top option (for example "Take it", not "Leave"). |
+| Tune-up shop | See [Tune-up shop](#tune-up-shop). |
+| "Quit with Tatsumiya Ore remaining?" | Press *OK*. Never *Cancel*. |
+| Select type for Support (after a boss in the maze) | See [Support units](#support-units). |
+| Helper list (Join buttons) | See [Support units](#support-units). |
+| Select Helper (after Join) | See [Support units](#support-units). |
+| Relic shop in the maze ("Choose a Relic to purchase for Ore") | Press *Leave*. The bot never buys there. |
+| Loading screen (the "ZG" logo) | Wait. |
+| Pop-up with *Close* | Press *Close*. |
+| A "…Refreshed" notice (for example "Daily Exchange Refreshed") | Press its *Close* or *OK* button. |
+
+### Route choice
+
+1. **Exit early.** If the set number of allies died in this run, the bot ends the run:
+   it presses *Suspend*, then *End Dive*. The game then goes to the end-of-run shop.
+   The default number is 1. Settings → General changes it or switches it off.
+   A support unit that joins the team does not count as a revival.
+2. **Route type.** In the column that you can select, the bot takes, in this order:
+   1. the EVENT with the glowing crystal picture,
+   2. a RISKY BATTLE,
+   3. a BATTLE.
+
+   The bot never takes another node type while one of these is offered. If the column has only
+   the boss, the bot keeps the game's selection.
+3. **Relic icons.** If two or more nodes have the same type, the relic icons under each node
+   decide (Settings → Routes).
+4. The bot presses *Select Route*.
+
+### Tune-up shop
+
+- The bot first sets the multiplier to **MAX** in Type Gear. This is the only menu where the
+  multiplier can change. The setting then applies to the whole shop.
+- The bot visits the menus and tabs in the order of Settings → Shop. It skips the menus and
+  tabs that are switched off. It never visits Daily.
+- If you have 0 Ore, the bot presses *Done* immediately.
+- If the game shows "Not enough materials", the bot finishes the current tab, then presses *Done*.
+- If every switched-on item is at its maximum, the next Maze Dive screen raises the
+  **Start Area** by the set number of floors (Settings → General).
+
+### Support units
+
+A **support unit** is a unit that you borrow from another player after a boss in the maze.
+
+- **Select type:** if borrowing is off (Settings → Support), the bot presses *Leave*. Otherwise,
+  it selects the type (or the attribute) of the first unit in your support list that is offered.
+  If no unit is offered, it presses *Leave*.
+- **Helper list:** the bot checks the first 4 cards only. It does not scroll. It joins the first
+  unit from your support list that matches by name, owner and rarity. If no card matches, it
+  presses *Leave*.
+- **Select Helper:** the bot puts the support unit in an empty slot. The front row comes first.
+  If there is no empty slot, the bot puts the unit in place of the same character on the team
+  (matched by colours). If two characters look the same, the bot stops. If there is no empty
+  slot and no match, the bot presses *OK* without placing the unit.
+
+## Story
+
+![One Story node: a cutscene plays fast, a battle gets a helper; a lost battle is retried](docs/images/story-node.svg)
+
+![The Story tab of R.A.M.I.](docs/images/tab-story.webp)
+
+The Story mode plays the Main Quest, one node after the other.
+
+1. Open the Main Quest menu in the game. Select Normal or Hard yourself: the bot never changes
+   the difficulty.
+2. Select the **Story** tab in the window, then press **Start**.
+
+| Screen | Action |
+|---|---|
+| Main Quest | Press *Play Scenario* (cutscene node) or *Start Quest* (battle node). |
+| Cutscene | Open the "‹" menu, then switch on fast play (⏭). The ⏭ icon is pink when fast play is on. Fast play does not skip the cutscene: it plays it fast. |
+| Dialogue choice | Press the top choice. |
+| "Obtained reward(s) below:" | Press *OK*. |
+| Quest Preparation | If a slot is empty (Normal mode), press *Add Helper*. Otherwise, press *Deploy*. |
+| Squad | Select a helper (see below), then press *OK*. |
+| Battle, Victory | The same as in Maze Dive (x3, *Skip*, *Next*). |
+| Defeat | Press *Retry*. |
+| LEVEL UP | Press outside the pop-up. |
+| Next chapter preview ("Tap to continue") | Press *Tap to continue*. |
+
+**Helper choice.** A red ▼ on a helper card means that the helper has a stat debuff.
+
+1. The bot counts the elements of the girls on your team. It does not count the mechs.
+2. It takes a helper with the most common element. If two or more helpers have that element,
+   it takes the first one without a ▼. If all of them have a ▼, it takes the first one.
+3. If no helper matches the team, it takes a **Yellow** helper, then a **Purple** helper, with
+   the same ▼ rule.
+4. If no helper is Yellow or Purple, it takes the first helper without a ▼. If all helpers
+   have a ▼, it takes the first helper.
+
+**Lost battles.** The bot stops when it loses the same battle **10 times in a row**. Some battles
+depend mostly on luck. A victory resets the count. To change the number, go to
+Settings → Story.
+
+## When the bot stops or pauses
+
+The bot **stops** when:
+
+- you press Stop, press the stop key, or run `stop.sh` / `stop.bat`,
+- it finds an **unknown screen** that does not change for 15 seconds (`unknown_timeout`).
+  It saves a screenshot in `unknown/`. Examples: a new pop-up, or a relic that is not in the list,
+- an unknown screen continues to change for more than 2 minutes (`loading_timeout`),
+- the game shows **"Under Maintenance"**. It saves no screenshot,
+- the game hangs on the empty cave background (a server reset). It saves no screenshot,
+- in Story: it lost the same battle 10 times in a row (the number is a setting).
+
+The bot **pauses** when:
+
+- another window covers the game. It continues when the game is visible again,
+- the game window disappears. It looks for the window for 1 minute.
+
+The bot **waits** on loading screens. The loading logo fades in and out; the bot recognises it
+also when it is faint.
+
+## Buttons that the bot never presses
+
+- The top bar: premium currency (the "+" next to the gems), Home, mail, menu.
+- The bottom bar: Shop, Recruit.
+- *Purchase* in any shop of the maze.
+- On result screens: *Home*, *Battle Report*, *Student Info*, *Item List*.
+- In Story: *Difficulty*, *Rewards*, *Ranking*, *Winning Form.*, *Formations*, *Auto*, *Reset*,
+  and the Log, Auto, Settings and Fullscreen buttons of a cutscene.
+
+## The window
+
+The window has five tabs. Ctrl+1 to Ctrl+5 select them. Changes in Settings apply at the next Start.
+
+### Dive
+
+The latest picture of the game, the screen that the bot is on, and the route of the current run.
+The route shows one node for each floor: ✦ event, ⚔ battle, ! risky battle, ♛ boss, ? the floor
+that the bot is choosing, ★ run cleared. It shows the last 6 floors. The Ore counter shows the
+Ore of this session. The tab also has Start, Stop and the Control switch.
+
+### Story
+
+The same layout for the Main Quest: the picture of the game, the screen, the current node, and
+the number of nodes cleared in this session. After a lost battle, the node card shows the try
+count (for example `TRY 3/10`).
+
+### Log
+
+![The Log tab](docs/images/tab-log.webp)
+
+The current session in plain words, or a past session (read-only; select it in the list).
+
+- Filter by Actions, Screens or Warnings. Search with Ctrl+F.
+- A badge on the tab shows new warnings while you look at another tab.
+- The buttons below copy, open or save the log file.
+
+### History
+
+![The History tab](docs/images/tab-history.webp)
+
+The totals of all kept sessions (Ore, runs, time), and one card for each session with the
+picture of its last results screen. Click a card to read its log. The seal on a card shows how
+the session ended:
+
+- **CLEAR**: you stopped it.
+- **STOPPED**: the bot stopped by itself (for example at an unknown screen). Move the pointer
+  over the seal to see the reason.
+- **ERROR**: the bot crashed, or the session has no end.
+
+### Settings
+
+![Settings → Routes](docs/images/tab-settings.webp)
+
+See [Settings](#settings).
+
+### Light and dark
+
+The ☾ / ☀ button at the top right switches between the light and the dark theme.
+
+![The dark theme](docs/images/theme-dark.webp)
+
+## Settings
+
+- **Save** (Ctrl+S) writes the files in `config/`. A dot marks a page with unsaved changes.
+  If you close Settings with unsaved changes, the window asks you first.
+- Drag a row to change the order. ✕ (or Delete) removes a row. *Undo* restores it.
+
+| Page | What it sets |
+|---|---|
+| **Relics** | The relic order on Select Relic, best first. The bot compares the names with the card title, and accepts small typing errors. If no relic from the list is offered, the bot takes the middle card. When you type a name, the page suggests relics from the game and warns you about duplicates. You can add any name. |
+| **Routes** | The relic icon order that decides between routes of the same type. Each battle on Select Route shows up to 3 relic icons (Jewel, Skull, Boots, Heart, Sword, Flash, Shield). The bot takes the node with the most of the first icon in the list, then the most of the second icon, and so on. Thus 2 Jewels beat 1 Jewel, and 1 Jewel beats any node without a Jewel. If the nodes are equal, the bot takes the top node. Drag a row, or use Alt+↑ / Alt+↓, to change the order. OFF: the bot keeps the game's selected node. Default order: Jewel, Skull, Boots, Heart, Sword, Flash, Shield. |
+| **Shop** | The order of the Tune-up shop menus (▲ ▼ change it; Daily is never visited). OFF skips a menu. Click a tab (in Mining: an item) to skip it (✕) or to buy there again (✓). Drag a tab sideways, or press ◀, to buy there earlier. "Every item maxed" counts only the switched-on items. |
+| **Support** | Borrow ON or OFF, and the units to borrow after a boss, best first. Click a unit to edit it. On "Select type", the bot selects the unit's type. On "Select attribute", it selects the unit's attribute. Then it joins the unit by name (the card title) from the first 4 helpers. If no helper matches, it presses *Leave*. The owner is optional: an empty owner accepts any owner. With borrowing off, the bot always presses *Leave*. |
+| **Story** | *Retry a lost battle up to N times* (1–999, default 10). A victory resets the count. |
+| **General** | *Raise the Start Area by*: when every switched-on Tune-up item is at its maximum, the Start Area goes up by this number of floors (1–200). *Exit a run early*: on Select Route, end the run (*Suspend*, then *End Dive*) after this number of allies died. *Stop key*: press *Change…*, then press the new key. Esc cancels. *Keep session logs*: the number of logs to keep. At the next Start, the bot deletes the oldest logs and their pictures. It never deletes other files in `logs/`. |
+
+## Files
+
+| Path | Content |
+|---|---|
+| `config/settings.yaml` | Timings, timeouts, `area_step`, `exit_after_deaths`, `stop_key`, `log_keep`, `input_mode`, `story_attempts`, `check_updates`. |
+| `config/relic_priority.yaml` | The relic order. |
+| `config/route_priority.yaml` | The relic icon order for routes, and `enabled`. |
+| `config/shop_priority.yaml` | The order of the shop menus and tabs. `enabled: false` switches a menu off. `skip_tabs` skips tabs. For Mining, `items` sets the buying order and `skip_items` skips items. The bot checks this file at start. |
+| `config/support.yaml` | `borrow`, and the support units: name (card title), owner, rarity, type (Physical, EN, Agile) and attribute (Cute, Aggressive, Smart, Shy). |
+| `logs/` | One log file for each session, named by its start time (for example `logs/2026-12-14_01-10-17.log`; dry runs end in `_dry.log`). The bot keeps the newest 50 (`log_keep`). An old single `logs/bot.log` stays as it is. |
+| `unknown/` | Screenshots of unknown screens. |
+| `templates/` | The templates that the bot finds in the game picture. |
+| `rami/` | The bot (Python). |
+| `app/` | The window (Tauri and Svelte). `DESIGN_NOTES.md` explains its design. |
+
+## Updates
+
+`RAMI.exe` checks the latest GitHub release when it opens. If a newer version exists, the
+window shows **Update vX** at the top. When you press it, R.A.M.I.:
+
+1. downloads the zip,
+2. compares it with its SHA-256 checksum,
+3. closes, replaces the program files, and opens again.
+
+The update keeps `config/`, `logs/` and `unknown/`. It deletes the zip after it unpacks it.
+If R.A.M.I. or the bot still runs, the update stops after 1 minute and changes nothing.
+To switch off the check, set `check_updates: false` in `config/settings.yaml`.
+Installs of v1.1.0 (the last version with the old window) update the same way.
+
+### From MLGG to R.A.M.I.
+
+MLGG is the old name of R.A.M.I.
+
+- An MLGG install updates itself as before. While the workflow setting `MLGG_BRIDGE` is
+  `"true"`, each release also has `MLGG-windows.zip`. It is the same build, with copies named
+  `MLGG.exe` and `mlgg-bot.exe` that the old updater accepts.
+- After that update, `MLGG.exe` starts `RAMI.exe`. `RAMI.exe` then deletes the two old files.
+  Change your shortcuts from `MLGG.exe` to `RAMI.exe`.
+- `config/`, `logs/` and `unknown/` stay in their place.
+- If you unzip a new `RAMI` folder next to an old `MLGG` folder, R.A.M.I. copies the settings
+  from `MLGG` at the first start. It deletes nothing.
+
+## Build from the source code
+
+### Linux
+
+You need Python 3.12, Node.js 22 or newer, Rust, Tesseract OCR and the WebKitGTK 4.1
+development package.
+
+```sh
+python -m venv .venv && .venv/bin/pip install -r windows/requirements.txt
 cd app && npm ci && npx tauri build --no-bundle && cd ..
 ./gui.sh
 ```
 
-`./install-desktop.sh` adds R.A.M.I. to the app menu, with its name and icon in the taskbar
-(run it again after moving the folder). The window runs the bot with `.venv/bin/python -m rami`.
+The window starts the bot with `.venv/bin/python -m rami`.
 
-Keep the window beside the game, not on top of it: if it covers the game, the bot pauses
-rather than click it. Each session (Start → stop) is saved as its own file in `logs/`, named by
-its start time (`logs/2026-12-14_01-10-17.log`, `…_dry.log` for dry runs); the newest 50 are
-kept (`log_keep` in `config/settings.yaml`). The single `logs/bot.log` from before R.A.M.I. is left
-as it was.
+### Windows
 
-**From a terminal:**
+1. Install Python 3.12, Node.js 22 or newer, Rust (<https://rustup.rs>) and Tesseract OCR.
+2. Run `windows\build.bat`. The result is `dist\RAMI-dev.zip`.
+
+`RAMI.exe` is the window. `rami-bot.exe` is the bot. Only `rami/game_windows.py` (capture,
+mouse, stop key) is different from Linux (`rami/game_linux.py`). All other code is shared.
+
+### Releases
+
+Push a version tag, for example:
 
 ```sh
-.venv/bin/python -m rami            # play
-.venv/bin/python -m rami --dry-run  # only watch and log what it would click
+git tag v2.1.0 && git push origin v2.1.0
 ```
 
-Start it from any Maze Dive screen.
+The GitHub workflow "Windows build" then builds R.A.M.I. and publishes a release with the zip
+and its SHA-256 checksum. A build from a tag knows its version.
 
-**Control** (Automatic | Cursor beside the Stop button, or `input_mode` in `config/settings.yaml`; applies at the next Start):
+### Build output
 
-- **Automatic** (the default): the bot presses the game by touch and leaves your mouse alone,
-  so you can use the PC meanwhile. The spots it presses must be visible: on Linux the bot pauses
-  while another window covers one; on Windows it briefly brings the game up without taking the
-  focus. The mouse is the fallback: if touch can't work on the PC, or stops working during a run,
-  the bot says so in the log and uses the cursor.
-- **Cursor**: the bot moves your real mouse pointer, so don't use the mouse while it runs.
+A build makes large folders, for example `app/src-tauri/target/` (several GB). Git ignores them.
+You can delete them: the next build makes them again. On Windows, delete
+`app\src-tauri\target\debug` to free most of the space, or run `cargo clean` in `app\src-tauri`.
 
-**In the background (Linux, gamescope):** run the game inside gamescope and the bot plays it
-without touching your desktop at all: the gamescope window can be covered or minimised while you
-use the PC. In Heroic: the game's Settings → Gamescope → tick *Enables Upscaling*, set the game
-and upscale resolution to 1920 × 1002, and leave *Force Grab Cursor* off. The bot finds the game
-inside gamescope by itself (the log says `control: background …`); the Control switch doesn't
-matter then. It needs `gst-launch-1.0` with the PipeWire plugin (`gst-plugin-pipewire`). The stop
-key works while the gamescope window is focused.
+### Tests
 
-## Windows
+`tests/regression.py` replays screenshots offline and prints what the bot would do. Compare
+the output before and after a change. The screenshots (`reference/`) are not in the repository,
+because they show account data. Put your own screenshots in `reference/` (Story screenshots
+in `reference/story/`).
 
-The same bot runs on Windows: download `RAMI-<version>.zip` (GitHub: Actions → **Windows build**,
-or a release), unzip it anywhere and open `RAMI.exe`. Its `README.txt` has the details:
-the game in windowed mode (the bot resizes it to the 1920x1002 shape it was made for; turn
-off with `fit_game_window: false`), Tesseract OCR, and `stop.bat`. Config, logs and
-`unknown/` live next to `RAMI.exe`.
+## Technical notes
 
-**Releases and updates:** push a version tag (`git tag v1.1 && git push origin v1.1`) and the
-workflow publishes a release with the zip and its SHA-256 checksum. Builds from a tag know their
-version; `RAMI.exe` checks the latest release when it opens and offers **Update vX** at the top: it
-downloads the zip, checks it against the checksum, deletes it once unpacked, closes, swaps the
-program files (keeping `config/`, `logs/`, `unknown/`) and reopens (`rami/updater.py`, which the
-window runs as `rami-bot.exe update check | install`). Installs of v1.1.0, the last version with
-the old window, update into this one the same way. If R.A.M.I.
-or the bot is still running, the swap gives up after a minute and changes nothing.
-`check_updates: false` turns the check off.
+- **Linux, Automatic control** (`rami/touch_linux.py`): a virtual touchscreen on `/dev/uinput`.
+  KWin ties it to the monitor of the game. Before each press, a small KWin script checks that
+  the game is the top window at that spot. If the game took the focus, the bot gives it back.
+  This needs KDE Plasma on Wayland. (KDE Wayland ignores `xdotool` clicks, so the Cursor mode
+  also uses a virtual mouse on `/dev/uinput`.)
+- **Windows, Automatic control** (`rami/touch_windows.py`): touch injection with an anchor
+  finger on an invisible window of the bot. This is the "AnchoredTouch" technique from
+  MaaFramework.
+- **gamescope** (`rami/gamescope_linux.py`): the game has its own Xwayland. The bot presses
+  with XTest there. It gets the pictures from the PipeWire video stream of gamescope, because
+  the game's X window reads black (gamescope draws it with Vulkan).
 
-**Moving from MLGG** (the name before R.A.M.I.): an MLGG install updates itself as before. While
-the workflow's `MLGG_BRIDGE` is `"true"`, each release also carries `MLGG-windows.zip`, the same
-build plus copies named `MLGG.exe` / `mlgg-bot.exe` that the old updater accepts. After that
-update, `MLGG.exe` hands over to `RAMI.exe`, which deletes the two old names, so shortcuts to
-`MLGG.exe` must be pointed at `RAMI.exe`. `config/`, `logs/` and `unknown/` stay where they are.
-A fresh `RAMI` folder unzipped next to an old `MLGG` folder copies its settings over on first
-start (nothing is deleted).
+## Licence
 
-To build it yourself on Windows: install Python 3.12, Node.js 22+, Rust (rustup.rs) and
-Tesseract OCR, then run `windows\build.bat` (result: `dist\RAMI-dev.zip`). `RAMI.exe` is the window
-(`app/`, Tauri; it needs Microsoft Edge WebView2, part of Windows 11 and an up-to-date
-Windows 10), `rami-bot.exe` the bot. Only `rami/game_windows.py`
-(capture, mouse, stop key) differs from Linux (`rami/game_linux.py`); everything else is shared.
-
-## Stop
-
-- Press **Stop** in the window (the bot finishes its current step; it's killed if it hasn't stopped after 15 s).
-- Press **End** while the game window is focused (change it with `stop_key` in `config/settings.yaml`).
-- Or run `./stop.sh` (bindable to a global shortcut: System Settings → Keyboard → Shortcuts →
-  Add New → Command or Script), or press Ctrl+C in the terminal.
-
-## What it does
-
-| Screen | Action |
-|---|---|
-| Maze Dive | Prepare |
-| Quest Preparation | Explore |
-| Battle | Speed to x3; Skip when unlocked, otherwise wait |
-| Victory / Defeat / Search Results | Next |
-| Select Relic | First relic from `config/relic_priority.yaml`; the middle card if none of them is offered |
-| Select Route | Once `exit_after_deaths` allies have died this run (default 1; Settings → Exit early, can be switched off): Suspend, then End Dive (goes to the end-of-run shop). Otherwise, in the selectable column: the EVENT with the glowing-crystal picture, else RISKY_BATTLE, else BATTLE; never other node types while one of these is offered (only-boss columns: game's default). Between several nodes of the same type, the relic icons under each decide (`config/route_priority.yaml`, below). Then Select Route |
-| Event choice (buttons with a SELECT label, stacked) | The top option (e.g. "Take it" over "Leave") |
-| Shop (Tune-up) | Multiplier set to MAX first, in Type Gear (the only menu where it can be changed; it then applies to the whole shop); menus and tabs in the order of `config/shop_priority.yaml`, skipping any switched off (now Type Gear → Artifacts, each Physical → Agile → EN; Mining off) → Done (Daily is skipped); straight to Done when Ore is 0. If every item is maxed, the next Maze Dive screen raises the Start Area by `area_step` (now 20) |
-| "Quit with Tatsumiya Ore remaining?" (after Done, nothing left to buy) | OK (never Cancel) |
-| Select type for Support (after a mid-maze boss) | Leave if borrowing is switched off (`borrow: false` in `config/support.yaml`). Otherwise the type (or attribute) of the first unit in `config/support.yaml` that's on offer (now Physical / Cute); Leave if none |
-| Mid-maze relic shop ("Choose a Relic to purchase for Ore") | Leave (never buys) |
-| Helper list (Join buttons) | Checks the first 4 cards (no scrolling); Joins the first unit from `config/support.yaml` by name, owner and rarity (now True Childhood Friend, LR, by Shiibi); Leave if none |
-| Select Helper (after Join) | Puts the SUPPORT unit in an empty slot (front row first); if none, in place of the same character on the team (matched by colours; stops if two look alike). If there is no empty slot and nobody matches, OK without placing it. Then OK |
-| Pop-ups | Clicks "Close" |
-
-Right before every press the bot re-checks the screen; if it changed during the hover, the click is cancelled
-(so a click meant for one screen never lands on the next). Loading screens (the "ZG" logo) are waited out. If another window covers the game, the bot pauses
-instead of clicking it, and resumes when the game is in front again. If the game window disappears
-it keeps looking for it for a minute. After pressing Done in the shop it confirms an "OK" prompt if one appears.
-
-It never clicks the top bar (premium currency "+", home, mail, menu) or the bottom bar (Shop, Recruit).
-
-If the game hangs on the empty cave background (server reset), it just stops, without a screenshot.
-On "Under Maintenance" it shuts down too (Maze Dive and Story).
-A "…Refreshed" notice (e.g. Daily Exchange Refreshed) over any screen is closed with its Close/OK button.
-When it meets something it doesn't know (a new pop-up, relics that aren't in the list) it stops and saves a
-screenshot in `unknown/`. Every action is logged to the session's own file in `logs/`.
-
-## Story
-
-The **Story** tab plays the Main Quest node after node, so the cutscenes and battles don't
-need tapping. Open Main Quest in the game (Normal or Hard: the difficulty is yours to pick),
-then press Start on the Story tab.
-
-| Screen | What it does |
-|---|---|
-| Main Quest | Play Scenario (cutscene) or Start Quest (battle), whichever is showing |
-| Cutscene | Opens the "‹" menu and turns on ⏭ (fast play: pink when on); never touches Log, Auto, Settings or Fullscreen |
-| A reply to choose | The top one |
-| "Obtained reward(s) below:" | OK |
-| Quest Preparation | Add Helper if there's an empty slot (Normal mode), else Deploy |
-| Squad | The helper whose element most of the team's girls share; among those the first without the red ▼ (stat debuff), else the first. No match: a Yellow helper, then a Purple one (again avoiding the ▼), then the first without the ▼. Then OK |
-| Battle, Victory | As in Maze Dive (x3, Skip, Next) |
-| Defeat | Retry (never Home, Battle Report, Student Info or Item List) |
-| LEVEL UP | Taps outside the pop-up |
-
-It stops when you press Stop, at a screen it doesn't know (for example a new chapter's
-screen: it saves a screenshot), or once one battle has been lost **10 times in a row**
-(Settings → Story; some stages are mostly luck). Home, Battle Report, Difficulty, Rewards,
-Ranking, Winning Form., Formations, Auto, Reset and the gem "+" are never pressed.
-
-From source: `.venv/bin/python -m rami --story`.
-
-## Files
-
-- `tests/regression.py`: replays every screenshot in `reference/` offline and prints what the bot would do; compare its output before and after a change
-- `config/settings.yaml`: timings and timeouts
-- `config/relic_priority.yaml`: relic order (edit freely)
-- `config/route_priority.yaml`: the relic-icon order that breaks ties between routes, and `enabled`
-- `config/support.yaml`: support units to rent, best first: name (card title), owner, rarity,
-  type (Physical / EN / Agile) and attribute (Cute / Aggressive / Smart / Shy)
-- `config/shop_priority.yaml`: order of shop menus and their tabs; switch a menu off with
-  `enabled: false` or tabs with `skip_tabs`; Mining's items in their buying order with `items`,
-  skipped ones with `skip_items` (checked at start-up)
-- `config/settings.yaml` `area_step`: how far the Start Area is raised once the shop is maxed
-- `templates/`: cropped buttons and titles the bot matches against
-- `reference/`: full screenshots each rule was made from
-- `rami/`: the code (`game.py` capture and input, `vision.py` matching and OCR, `bot.py` the rules)
-- `app/`: the window (Tauri + Svelte; how it looks and why: `DESIGN_NOTES.md`)
-
-## The window
-
-Four tabs (Ctrl+1–4). Changes in Settings apply from the next Start.
-
-- **Dive**: the game's latest picture, the screen the bot is on, and the route of the current run:
-  one node per floor (✦ event, ⚔ battle, ! risky battle, ♛ boss, ? the floor being chosen,
-  ★ run cleared; the last 6 floors show). Ore earned this session. Start (Ctrl+Enter), Stop
-  (or the stop key), and Control (Automatic | Cursor).
-- **Story**: the same for the Main Quest: the game's picture, the screen, the node it's on
-  (with the try count after a lost battle) and how many nodes it has cleared.
-- **Log**: the session as it happens, in plain words, or any past session from the picker
-  (read-only). Filter by Actions, Screens or Warnings, search with Ctrl+F. Warnings raise a badge
-  on the tab while you're elsewhere. Copy, open or save the log file below.
-- **History**: Ore, runs and time over every session still kept in `logs/`, and a card per
-  session with the picture of its last results screen. The seal says how it ended: **CLEAR**
-  you stopped it, **STOPPED** the bot stopped by itself (out of floors, a screen it didn't know,
-  …; hover for the reason), **ERROR** it crashed or ended without a session end. Click a card to
-  read its log.
-- **Settings**: Save (Ctrl+S) writes the files in `config/`; a dot marks pages not saved yet.
-  Close with unsaved changes asks once more. Drag a row to reorder it; ✕ (or Delete) removes it,
-  with Undo.
-  - **Relics**: pick order on SELECT RELIC, best first. Names are matched against the card title
-    (typos tolerated); if no listed relic is offered, the bot takes the middle card. Typing a
-    name suggests relics seen in the game and warns if it's already listed. Any name can be added.
-  - **Routes**: each battle on SELECT ROUTE shows up to three relic icons (Jewel, Skull, Boots,
-    Heart, Sword, Flash, Shield). The route type always comes first (crystal Event, then Risky
-    Battle, then Battle); between nodes of the same type the bot takes the one with the most of
-    the first icon in this list, then the most of the second, and so on, so 2 Jewels beat 1 Jewel
-    and anything without a Jewel. Equal: the top node. Drag (or Alt+↑/↓) to reorder; OFF keeps
-    the game's highlighted node. Default: Jewel, Skull, Boots, Heart, Sword, Flash, Shield.
-  - **Shop**: the Tune-up shop is visited top to bottom (▲▼ to change it; Daily never). OFF skips
-    a menu. Click a tab (Mining: an item) to skip it (✕) or buy there again (✓); drag it
-    sideways, or press ◀, to buy there earlier. "Every item maxed" only counts what's switched on.
-  - **Support**: Borrow ON/OFF, and the units to rent after a boss, best first. Click a unit to
-    edit it. The bot picks the unit's type on "Select type", its attribute on "Select attribute",
-    then joins it by name (card title) from the first 4 helpers; no match: Leave. Owner is
-    optional (empty accepts any owner). With borrowing off it always presses Leave.
-  - **Story**: *Retry a lost battle up to*: Story stops once one battle has been lost this many
-    times in a row (1–999, default 10); a win resets the count.
-  - **General**: *Raise the Start Area by*: once every switched-on Tune-up item is maxed, the
-    Start Area goes up this many floors (1–200). *Exit a run early*: on Select Route, end the run
-    (Suspend, then End Dive) once this many allies have died in it (a support unit joining isn't
-    a revival). *Stop key*: stops the bot while the game or R.A.M.I. is the active window;
-    Change… then press the key, Esc cancels. *Keep session logs*: the oldest are deleted at the
-    next Start (with their pictures); other files in `logs/` are never touched.
-
-Input goes through a virtual mouse on `/dev/uinput`, because KDE Wayland ignores `xdotool` clicks.
-Automatic mode (`rami/touch_linux.py`) uses a virtual touchscreen there instead: KWin ties it
-to the game's monitor, and before each press a small KWin script checks the game is the topmost
-window at that spot (and hands the focus back afterwards if the game took it). It needs KDE Plasma
-on Wayland. On Windows (`rami/touch_windows.py`) it is touch injection with an anchor finger on an
-invisible window of the bot's own, the "AnchoredTouch" technique from MaaFramework.
-Inside gamescope (`rami/gamescope_linux.py`) the game has its own Xwayland: presses go there with
-XTest, and pictures come from gamescope's PipeWire video stream (the game's X window reads black,
-since gamescope draws it with Vulkan).
+- The code and the documentation of R.A.M.I.: [MIT License](LICENSE).
+- The images of the game in `templates/` and in `docs/images/` belong to the owners of the
+  game. The MIT License does not cover them.
+- Third-party software and fonts: [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+- [DISCLAIMER.md](DISCLAIMER.md) applies to all use of R.A.M.I.
