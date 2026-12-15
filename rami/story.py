@@ -49,6 +49,7 @@ ELEMENTS = [("Red", 160, 180), ("Red", 0, 6), ("Orange", 8, 22), ("Yellow", 23, 
             ("Green", 45, 80), ("Blue", 95, 125), ("Purple", 130, 158)]
 
 STORY_OVERLAYS = [
+    ("maintenance", "title_maintenance", (0, 60, 1920, 360)),
     ("defeat", "title_defeat", (200, 0, 1520, 300)),
     ("level_up", "title_level_up", (600, 150, 720, 140)),
     ("story_reward", "title_story_reward", (600, 170, 720, 110)),
@@ -151,6 +152,7 @@ class StoryMixin:
             "quest_prep": self.on_story_prep, "squad": self.on_squad,
             "battle": self.on_battle, "victory": self.on_story_victory, "defeat": self.on_story_defeat,
             "level_up": self.on_level_up, "loading": lambda img: True,
+            "maintenance": self.on_maintenance,
             "chapter_preview": self.on_chapter_preview,
             "sale_popup": self.on_sale_popup,
         }

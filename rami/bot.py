@@ -64,6 +64,8 @@ SCREENS = [
 
 # Dialogs drawn over another screen; checked before SCREENS.
 OVERLAYS = [
+    # "Under Maintenance": nothing to do until it ends, so the bot shuts down
+    ("maintenance", "title_maintenance", (0, 60, 1920, 360)),
     # DEFEAT shares Battle Report + Next with VICTORY, so it must be told apart first.
     ("defeat", "title_defeat", (200, 0, 1520, 300)),
     ("exit_dialog", "title_exit_dialog", (600, 320, 720, 110)),  # after Suspend: "Please choose how to exit."
@@ -797,6 +799,9 @@ class Bot(StoryMixin):
         self.click(pos, "select_route", "Suspend")
         return True  # the exit dialog comes next; on_exit_dialog presses End Dive
 
+    def on_maintenance(self, img):
+        raise Stop("the game is under maintenance", False)
+
     def on_defeat(self, img):
         pos = v.find(img, "btn_next", (1450, 850, 470, 152), 0.8)
         if pos:
@@ -1172,6 +1177,7 @@ class Bot(StoryMixin):
             "helper_list": self.on_helper_list,
             "exit_dialog": self.on_exit_dialog,
             "defeat": self.on_defeat,
+            "maintenance": self.on_maintenance,
             "quit_ore_dialog": self.on_quit_ore_dialog,
             "event_choice": self.on_event_choice,
             "event_result": self.on_event_result,
