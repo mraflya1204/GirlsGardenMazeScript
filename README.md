@@ -283,8 +283,8 @@ Settings → Story.
 
 ![The Simulation tab of R.A.M.I.](docs/images/tab-simulation.webp)
 
-The Simulation mode plays each open simulation in turn, from the top of the menu to the bottom:
-All Attributes, Aggressive, Smart, Shy, Cute.
+The Simulation mode plays each open simulation in turn: first the elemental simulations
+(Aggressive, Smart, Shy, Cute), then All Attributes (the top card).
 
 1. Open the Battle Simulation menu in the game.
 2. Select the **Simulation** tab in the window.

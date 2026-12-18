@@ -153,7 +153,7 @@ export function mockBackend(): Backend {
       if (timer) return;
       started = new Date(); run = 0; runs = 0; ore = 0; story = mode === "story"; sim = mode === "sim"; node = 2;
       cleared.n = 0;
-      simQueue = config.sim_all_attributes ? ["All Attributes", "Aggressive", "Smart"] : ["Aggressive", "Smart"];
+      simQueue = config.sim_all_attributes ? ["Aggressive", "Smart", "All Attributes"] : ["Aggressive", "Smart"];
       const name = fileOf(stamp(started));
       queue = [`=== session start ${stamp(started)} · R.A.M.I. dev · dry run off · file ${name} ===`,
         "settings: control automatic · exit early after 2 deaths · floor step 20 · stop key End · keep 50 logs",

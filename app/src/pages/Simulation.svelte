@@ -10,8 +10,9 @@
   greet(SIM_GREETING);
 
   // the menu's cards, in the order the bot plays them
-  const SIMS = [["All Attributes", "ALL", "all"], ["Aggressive", "AGG", "red"], ["Smart", "SMA", "blue"],
-    ["Shy", "SHY", "green"], ["Cute", "CUT", "orange"]] as const;
+  // in play order: the elemental simulations, then All Attributes
+  const SIMS = [["Aggressive", "AGG", "red"], ["Smart", "SMA", "blue"], ["Shy", "SHY", "green"],
+    ["Cute", "CUT", "orange"], ["All Attributes", "ALL", "all"]] as const;
 
   let pics = $state<[string | null, string | null]>([null, null]);
   let front = $state(0);

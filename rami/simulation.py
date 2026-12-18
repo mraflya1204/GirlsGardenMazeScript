@@ -26,12 +26,13 @@ from .story import BACK, BOTTOM_BUTTONS, STORY_FORBIDDEN, TEAM_GRID, TITLE_REGIO
 log = logging.getLogger("rami")
 
 # The menu's cards, top to bottom, left to right: (name, card area, where to press)
+# In play order: the four elemental simulations first, All Attributes (the top card) last
 SIM_CARDS = [
-    ("All Attributes", (130, 225, 1600, 260), (1580, 425)),   # its NEXT STAGE box (the edge strip didn't open it)
     ("Aggressive", (130, 528, 800, 135), (912, 595)),
     ("Smart", (990, 528, 800, 135), (1772, 595)),
     ("Shy", (130, 705, 800, 135), (912, 775)),
     ("Cute", (990, 705, 800, 135), (1772, 775)),
+    ("All Attributes", (130, 225, 1600, 260), (1580, 425)),   # its NEXT STAGE box (the edge strip didn't open it)
 ]
 SIM_KEYS = {"all": "All Attributes", "aggressive": "Aggressive", "smart": "Smart", "shy": "Shy", "cute": "Cute"}
 OPEN_BRIGHTNESS = 140            # an open card is bright (~215); a closed one dark (~75)
