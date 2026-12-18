@@ -76,6 +76,11 @@ def card_open(img, area):
     return float(cv2.cvtColor(img[y:y + h, x:x + w], cv2.COLOR_BGR2HSV)[..., 2].mean()) > OPEN_BRIGHTNESS
 
 
+def ready_dimmed(img):
+    """Ready is greyed out (bright ~250 when it can be pressed, ~100 at 0 attempts)."""
+    return float(cv2.cvtColor(img[915:975, 1630:1880], cv2.COLOR_BGR2HSV)[..., 2].mean()) < 170
+
+
 def attempts_left(img, region):
     m = re.search(r"(\d+)\s*attempts?", v.ocr(img, region))
     return int(m.group(1)) if m else None
@@ -168,6 +173,8 @@ class SimulationMixin:
                 self.sim_losses = 0
             self.sim_stage = stage
         left = attempts_left(img, STAGE_ATTEMPTS)
+        if left is None and ready_dimmed(img):
+            left = 0   # the count didn't read, but Ready is greyed out: none left
         reason = self.sim_leaving(left)
         if reason:
             self.sim_finish(reason)
