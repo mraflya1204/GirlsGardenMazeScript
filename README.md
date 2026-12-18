@@ -295,7 +295,7 @@ All Attributes, Aggressive, Smart, Shy, Cute.
 | Stage screen of a simulation | Read the attempts left. If the simulation is finished (see below), press *Back* (‹). Otherwise, press *Ready*. |
 | Quest Preparation | If the simulation is finished, press *Back*. Otherwise, press *Deploy* (*Add Helper* first, if the game shows it). |
 | Battle, Victory | The same as in Maze Dive (x3, *Skip*, *Next*). *Next* goes back to the stage screen, with the next stage. |
-| Defeat | Press *Retry*. When the bot has lost the stage the set number of times, it presses *Next* if the screen has it. |
+| Defeat | Press *Retry*. The screen has no *Next*. When the bot has lost the stage the set number of times, it still presses *Retry*, then *Back* on Quest Preparation. |
 | LEVEL UP | Press outside the pop-up. |
 
 **A simulation is finished for today** when:

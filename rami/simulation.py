@@ -11,8 +11,8 @@ The loop (screenshots in reference/simulation/):
   quest prep   Deploy (Add Helper if the game offers one)
   battle       as in Maze Dive: x3, then Skip
   victory      Next: back to the stage screen, the next stage current
-  defeat       Retry, or Next; at the limit Next if there is one (Retry leads to Quest
-               Preparation, which then goes Back)
+  defeat       Retry (the screen has no Next; never Exercises, Student Info, Item List, Home or
+               Battle Report); at the limit Retry too, and Quest Preparation then goes Back
 Every open simulation done: the bot stops.
 """
 import logging
