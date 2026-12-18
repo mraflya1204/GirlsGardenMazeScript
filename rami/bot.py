@@ -114,6 +114,23 @@ SKIP_REGION = (1700, 55, 220, 80)
 SKIP_BTN = (1809, 93)
 SPEED_REGION = (1480, 55, 150, 80)
 SPEED_BTN = (1553, 93)
+SPEED_LABEL = (1505, 70, 100, 46)   # the "x1" / "x2" / "x3" text on the speed button
+
+
+def speed_label_mask(img):
+    """The white label only: the button is see-through, so the battle background shows through it."""
+    hsv = cv2.cvtColor(img, cv2.COLOR_BGR2HSV)
+    return ((hsv[..., 2] > 215) & (hsv[..., 1] < 60)).astype(np.uint8) * 255
+
+
+def battle_speed(img):
+    """3 when the button shows x3; 1 or 2 when it reads x1 / x2; None when unsure (then don't press)."""
+    tmpl = speed_label_mask(v.template("btn_speed_x3"))
+    hay = speed_label_mask(v.crop(img, SPEED_REGION))
+    if np.nan_to_num(cv2.matchTemplate(hay, tmpl, cv2.TM_CCOEFF_NORMED)).max() >= 0.8:
+        return 3
+    m = re.search(r"[xX×]\s*([123])", v.ocr(img, SPEED_LABEL, whitelist="xX123"))
+    return int(m.group(1)) if m else None
 
 # Relic cards: title text region and where to click each card
 RELIC_TITLES = [(290, 200, 440, 45), (792, 200, 440, 45), (1293, 200, 440, 45)]
@@ -448,11 +465,11 @@ class Bot(StoryMixin, SimulationMixin):
     def on_battle(self, img):
         unlocked, _ = v.match(img, "btn_skip", SKIP_REGION)
         locked, _ = v.match(img, "btn_skip_locked", SKIP_REGION)
-        speed_ok, _ = v.match(img, "btn_speed_x3", SPEED_REGION)
-        if speed_ok < 0.75 and self.speed_clicks < 3 and time.time() - self.last_speed_click > 3:
+        speed = battle_speed(img)
+        if speed in (1, 2) and self.speed_clicks < 2 and time.time() - self.last_speed_click > 3:
             self.speed_clicks += 1
             self.last_speed_click = time.time()
-            self.click(SPEED_BTN, "battle", "speed (not x3)")
+            self.click(SPEED_BTN, "battle", f"speed (x{speed}, not x3)")
             return True
         if unlocked > 0.8 and unlocked > locked:
             self.click(SKIP_BTN, "battle", "Skip")
