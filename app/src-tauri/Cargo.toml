@@ -1,6 +1,6 @@
 [package]
 name = "rami"
-version = "2.1.0"
+version = "2.2.0"
 description = "R.A.M.I.: Routine Automation & Maze Intelligence"
 edition = "2021"
 publish = false
