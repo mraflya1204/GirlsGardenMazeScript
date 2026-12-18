@@ -145,7 +145,7 @@ export function mockBackend(): Backend {
       { name: "Midsummer Mermaid", owner: "", rarity: "Any", type: "EN", attribute: "Shy" },
     ],
     area_step: 20, exit_early: true, exit_after_deaths: 2, stop_key: "End", log_keep: 50, input_mode: "automatic", check_updates: true,
-    story_attempts: 10, sim_attempts: 5,
+    story_attempts: 10, sim_attempts: 5, sim_all_attributes: true,
   };
   const b: Backend = {
     info: async () => ({ version: "dev", root: "(mock)", platform: "browser" }),
@@ -153,12 +153,13 @@ export function mockBackend(): Backend {
       if (timer) return;
       started = new Date(); run = 0; runs = 0; ore = 0; story = mode === "story"; sim = mode === "sim"; node = 2;
       cleared.n = 0;
-      simQueue = ["All Attributes", "Aggressive", "Smart"];
+      simQueue = config.sim_all_attributes ? ["All Attributes", "Aggressive", "Smart"] : ["Aggressive", "Smart"];
       const name = fileOf(stamp(started));
       queue = [`=== session start ${stamp(started)} · R.A.M.I. dev · dry run off · file ${name} ===`,
         "settings: control automatic · exit early after 2 deaths · floor step 20 · stop key End · keep 50 logs",
         ...(story ? ["mode: story — Main Quest, node after node (gives up after 10 lost battles on one node)"] : []),
         ...(sim ? ["mode: simulation — Battle Simulation, every open one in turn (moves on after 5 lost battles on one stage)"] : []),
+        ...(sim && !config.sim_all_attributes ? ["screen: sim_menu", "simulation All Attributes: skipped (switched off)"] : []),
         "bot started — press End in the game (or run stop.sh / Ctrl+C) to stop"];
       timer = setInterval(() => {
         if (!queue.length && sim) {

@@ -58,7 +58,11 @@
   const simName = $derived(mine ? app.node.replace(/ (\d+|\?)$/, "") : "");
   const stage = $derived(mine ? (/ (\d+)$/.exec(app.node)?.[1] ?? "") : "");
   const stateOf = (s: string) => (mine ? app.sims[s] ?? "" : "");
-  const STATE_TIP: Record<string, string> = { current: "playing now", done: "done for today", closed: "closed today", "": "not played yet" };
+  const STATE_TIP: Record<string, string> = { current: "playing now", done: "done for today", closed: "closed today",
+    skipped: "skipped (All Attributes is switched off)", "": "not played yet" };
+  const playAll = $derived(app.config?.sim_all_attributes !== false);
+  // with All Attributes off, its chip shows as skipped before the start too
+  const chipState = (s: string) => stateOf(s) || (s === "All Attributes" && !playAll ? "skipped" : "");
 </script>
 
 <main class="screen on" id="sim">
@@ -77,7 +81,7 @@
       <div class="where">{name}</div>
       <div class="sims" aria-label="The simulations">
         {#each SIMS as [full, short, tone] (full)}
-          <span class="sim {tone} {stateOf(full)}" title="{full}: {STATE_TIP[stateOf(full)]}">
+          <span class="sim {tone} {chipState(full)}" title="{full}: {STATE_TIP[chipState(full)]}">
             {short}
           </span>
         {/each}
@@ -105,6 +109,10 @@
         title={busyElsewhere ? "Another mode is running" : "Start the simulations (Ctrl+Enter). Open Battle Simulation in the game first."}>Start <small class="kao-btn">(•̀ᴗ•́)و</small></button>
       <button class="btn stop" disabled={!app.running || app.status === "stopping"} onclick={() => app.stop()}
         title="Stop after the current step ({stopKey} key)">Stop <small class="kao-btn">(˘ω˘)</small></button>
+      <div class="seg" title={app.running ? "Change it while the bot is stopped" : "Play the All Attributes simulation (the top card) too, or skip it and play only the elemental ones"}>
+        <button class:on={playAll} disabled={app.running} onclick={() => app.setSimAll(true)}>All Attr. ON</button>
+        <button class:on={!playAll} disabled={app.running} onclick={() => app.setSimAll(false)}>OFF</button>
+      </div>
       <div class="seg" title={app.running ? "Change it while the bot is stopped" : "How R.A.M.I. presses the game"}>
         {#each [["automatic", "Automatic"], ["cursor", "Cursor"]] as [mode, label] (mode)}
           <button class:on={app.config?.input_mode === mode} disabled={app.running}

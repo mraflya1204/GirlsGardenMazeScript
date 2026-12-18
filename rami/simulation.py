@@ -155,6 +155,10 @@ class SimulationMixin:
         for name, area, press in SIM_CARDS:
             if name in self.sim_done:
                 continue
+            if name == "All Attributes" and self.s.get("sim_all_attributes", True) is False:
+                self.sim_done[name] = "skipped"
+                log.info("simulation %s: skipped (switched off)", name)
+                continue
             if not card_open(img, area):
                 self.sim_done[name] = "closed"
                 log.info("simulation %s: closed today", name)

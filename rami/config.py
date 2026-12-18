@@ -5,7 +5,7 @@
   support.yaml          borrow, units to rent
   route_priority.yaml   enabled, order: relic icons that break ties between routes
   settings.yaml         area_step, exit_early, exit_after_deaths, stop_key, log_keep, input_mode,
-                        story_attempts, sim_attempts
+                        story_attempts, sim_attempts, sim_all_attributes
 
 Each file keeps its explanatory comments at the top when it is rewritten, and settings.yaml
 keeps every line it isn't asked to change.
@@ -239,6 +239,7 @@ def get_all():
         "check_updates": _settings().get("check_updates", True) is not False,
         "story_attempts": int(_settings().get("story_attempts", 10)),
         "sim_attempts": int(_settings().get("sim_attempts", 5)),
+        "sim_all_attributes": _settings().get("sim_all_attributes", True) is not False,
     }
 
 
@@ -322,6 +323,12 @@ def set_all(data):
         sim_tries = _int(data, "sim_attempts", 1, 10)
         writes.append(lambda: write_setting("sim_attempts", sim_tries,
                                             "Simulation: move on after losing one stage this many times in a row"))
+    if "sim_all_attributes" in data:
+        if not isinstance(data["sim_all_attributes"], bool):
+            raise ValueError("sim_all_attributes is true or false")
+        play_all = "true" if data["sim_all_attributes"] else "false"
+        writes.append(lambda: write_setting("sim_all_attributes", play_all,
+                                            "Simulation: also play All Attributes (false: only the elemental ones)"))
     if "input_mode" in data:
         mode = data["input_mode"]
         if mode not in ("automatic", "cursor"):

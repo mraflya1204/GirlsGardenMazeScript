@@ -69,8 +69,9 @@ def main():
                 log.info("mode: story — Main Quest, node after node (gives up after %s lost battles on one node)",
                          settings.get("story_attempts", 10))
             if args.simulation:
-                log.info("mode: simulation — Battle Simulation, every open one in turn (moves on after %s lost battles on one stage)",
-                         settings.get("sim_attempts", 5))
+                log.info("mode: simulation — Battle Simulation, every open one in turn (moves on after %s lost battles on one stage%s)",
+                         settings.get("sim_attempts", 5),
+                         "" if settings.get("sim_all_attributes", True) is not False else "; All Attributes skipped")
             bot = Bot(*config, dry_run=args.dry_run, story=args.story and not args.simulation,
                       simulation=args.simulation)
             bot.run()

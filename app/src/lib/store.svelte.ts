@@ -33,7 +33,7 @@ class AppState {
   losses = $state(0);                         // Story: battles lost on this node in a row
   // Simulation: node is "Smart 92", nodes the stages cleared, losses on that stage
   simLeft = $state<number | null>(null);      // attempts left today in the current simulation
-  sims = $state<Record<string, "current" | "done" | "closed">>({});
+  sims = $state<Record<string, "current" | "done" | "closed" | "skipped">>({});
   entries = $state<Entry[]>([]);              // this session's lines, for the Log
   liveSession = $state<string | null>(null); // this session's log file name
   config = $state<Config | null>(null);
@@ -141,7 +141,7 @@ class AppState {
       this.sims[name] = "current";
     }
     const st = SIM_STATE.exec(msg);
-    if (st) this.sims[st[1]] = st[2] as "done" | "closed";
+    if (st) this.sims[st[1]] = st[2] as "done" | "closed" | "skipped";
     const sc2 = STAGE_CLEARED.exec(msg);
     if (sc2) { this.nodes = +sc2[2]; this.losses = 0; this.runSeq++; }
     const sn = STORY_NODE.exec(msg);
@@ -168,6 +168,13 @@ class AppState {
       this.say({ text: "Ow, something broke inside me. Look at the Log~", kao: "(｡•́︿•̀｡)", tip: `Something went wrong inside R.A.M.I. The bot ended with code ${code}. The Log has the details.` });
     }
     this.status = this.problem ? "problem" : "stopped";
+  }
+
+  /** Simulation tab: play All Attributes too, or only the elemental simulations. */
+  async setSimAll(on: boolean) {
+    if (this.running || !this.config) return;
+    this.config.sim_all_attributes = on;
+    await backend.setConfig({ sim_all_attributes: on });
   }
 
   async setMode(mode: "automatic" | "cursor") {

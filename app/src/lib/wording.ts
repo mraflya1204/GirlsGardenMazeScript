@@ -78,7 +78,7 @@ export const NODE_CLEARED = /^=== node (\S+) cleared · nodes (\d+) ===/;   // S
 export const STORY_NODE = /^story node (\S+) \((cutscene|battle)\)/;
 export const STORY_LOST = /^battle lost on (.+?) \((\d+) of (\d+) tries\)/;   // Story and Simulation
 export const SIM_STAGE = /^simulation (.+?) \((\d+|\?) attempts left\)/;           // "Smart 92", attempts
-export const SIM_STATE = /^simulation (.+?): (done|closed)/;
+export const SIM_STATE = /^simulation (.+?): (done|closed|skipped)/;
 export const STAGE_CLEARED = /^=== stage (.+?) cleared · stages (\d+) ===/;
 const NOTE = /^--- (.*) ---$/;
 export const START = /=== session start (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) · (.*?) ===/;
@@ -238,7 +238,9 @@ export function voice(e: Entry): Line | null {
     case "info": {
       if (msg.startsWith("mode: simulation")) return { text: "Simulations? I'll do every one that's open. Watch and learn~", kao: "(￣▽￣)" };
       const sim = SIM_STATE.exec(msg);
-      if (sim) return sim[2] === "closed"
+      if (sim) return sim[2] === "skipped"
+        ? { text: `Skipping ${sim[1]}, like you told me. Straight to the elements~`, kao: "(￣ー￣)" }
+        : sim[2] === "closed"
         ? { text: `${sim[1]} is closed today. Lucky you, less work~`, kao: "(￣ー￣)" }
         : { text: `${sim[1]} is done for today. Next!`, kao: "(•̀ᴗ•́)و" };
       if (msg.startsWith("mode: story")) return { text: "Story mode~ I'll skip through it all, you just watch♡", kao: "(￣▽￣)" };

@@ -537,3 +537,4 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 nav button { white-space: nowrap; }
 @media (max-width: 1200px) { nav button { padding: 8px 12px; } }
 @media (max-width: 1060px) { nav button { padding: 7px 9px; font-size: 14px; } header .brand h1 { font-size: 30px; } }
+.sim.skipped { background: transparent !important; color: var(--ink-faint); opacity: .8; box-shadow: inset 0 0 0 2px currentColor; border: 0; outline: 2px dashed transparent; }

@@ -29,6 +29,7 @@ export interface Config {
   check_updates: boolean;
   story_attempts: number;   // Story: stop after this many lost battles on one node
   sim_attempts: number;     // Simulation: move on after this many lost battles on one stage
+  sim_all_attributes: boolean;   // Simulation: also play All Attributes (false: only the elemental ones)
 }
 export interface SessionInfo {
   name: string;            // 2026-12-14_01-10-17.log

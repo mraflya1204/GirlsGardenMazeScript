@@ -287,7 +287,11 @@ The Simulation mode plays each open simulation in turn, from the top of the menu
 All Attributes, Aggressive, Smart, Shy, Cute.
 
 1. Open the Battle Simulation menu in the game.
-2. Select the **Simulation** tab in the window, then press **Start**.
+2. Select the **Simulation** tab in the window.
+3. Set **All Attr.** to ON or OFF. OFF skips the All Attributes simulation (the top card), and
+   the bot plays only the elemental simulations (Aggressive, Smart, Shy, Cute). The bot reads
+   this switch at Start.
+4. Press **Start**.
 
 | Screen | Action |
 |---|---|
@@ -366,7 +370,9 @@ The same layout for Battle Simulation: the picture of the game, the screen, the 
 simulation and stage, the attempts left today, and the number of stages cleared in this session.
 A row of five chips shows each simulation: it glows while the bot plays it, it is hollow when
 the simulation is finished, and it is grey and crossed out when the simulation is closed today.
-After a lost battle, the stage card shows the try count (for example `TRY 2/5`).
+After a lost battle, the stage card shows the try count (for example `TRY 2/5`). The
+**All Attr.** switch above the Control switch selects whether the bot plays All Attributes; with
+OFF, its chip has an outline only.
 
 ### Log
 
@@ -423,7 +429,7 @@ The ☾ / ☀ button at the top right switches between the light and the dark th
 
 | Path | Content |
 |---|---|
-| `config/settings.yaml` | Timings, timeouts, `area_step`, `exit_after_deaths`, `stop_key`, `log_keep`, `input_mode`, `story_attempts`, `sim_attempts`, `check_updates`. |
+| `config/settings.yaml` | Timings, timeouts, `area_step`, `exit_after_deaths`, `stop_key`, `log_keep`, `input_mode`, `story_attempts`, `sim_attempts`, `sim_all_attributes`, `check_updates`. |
 | `config/relic_priority.yaml` | The relic order. |
 | `config/route_priority.yaml` | The relic icon order for routes, and `enabled`. |
 | `config/shop_priority.yaml` | The order of the shop menus and tabs. `enabled: false` switches a menu off. `skip_tabs` skips tabs. For Mining, `items` sets the buying order and `skip_items` skips items. The bot checks this file at start. |
