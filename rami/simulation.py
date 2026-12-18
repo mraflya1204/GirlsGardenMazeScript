@@ -27,7 +27,7 @@ log = logging.getLogger("rami")
 
 # The menu's cards, top to bottom, left to right: (name, card area, where to press)
 SIM_CARDS = [
-    ("All Attributes", (130, 225, 1600, 260), (1772, 355)),
+    ("All Attributes", (130, 225, 1600, 260), (1580, 425)),   # its NEXT STAGE box (the edge strip didn't open it)
     ("Aggressive", (130, 528, 800, 135), (912, 595)),
     ("Smart", (990, 528, 800, 135), (1772, 595)),
     ("Shy", (130, 705, 800, 135), (912, 775)),
@@ -163,7 +163,12 @@ class SimulationMixin:
                 self.sim_done[name] = "closed"
                 log.info("simulation %s: closed today", name)
                 continue
-            self.sim_entered, self.sim_losses = name, 0
+            tries = getattr(self, "sim_menu_tries", 0) + 1 if self.sim_entered == name else 1
+            if tries > 3:   # pressed 3 times and the menu is still here: it doesn't open
+                self.sim_done[name] = "done"
+                log.warning("simulation %s: done (it didn't open after 3 presses)", name)
+                continue
+            self.sim_entered, self.sim_losses, self.sim_menu_tries = name, 0, tries
             self.click(press, "sim_menu", f"{name} simulation")
             return True
         from .bot import Stop
@@ -171,6 +176,7 @@ class SimulationMixin:
 
     # ------------------------------------------------------------ one simulation
     def on_sim_stage(self, img):
+        self.sim_menu_tries = 0
         stage = re.sub(r"\D", "", v.ocr(img, STAGE_NUMBER, whitelist="0123456789"))
         if stage:
             if self.sim_stage and stage != self.sim_stage:
