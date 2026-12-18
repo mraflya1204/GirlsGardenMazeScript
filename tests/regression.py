@@ -2,7 +2,8 @@
 
     .venv/bin/python tests/regression.py [screenshot.png ...]
 
-For each screenshot (default: all of reference/, and reference/story/ in Story mode): which screen the bot recognises, then
+For each screenshot (default: all of reference/, reference/story/ in Story mode and
+reference/simulation/ in Simulation mode): which screen the bot recognises, then
 every click it would make, or the reason it would stop. Nothing touches the game: the
 screenshot stands in for the live screen, and clicks are only recorded. Run it before and
 after a change and compare the output to see exactly which screens behave differently.
@@ -27,12 +28,12 @@ class _NoGame:
 class OfflineBot(b.Bot):
     """The real bot, with the screen frozen on one screenshot and clicks recorded."""
 
-    def __init__(self, img, story=False):
+    def __init__(self, img, story=False, simulation=False):
         real_game = b.Game
         b.Game = _NoGame  # don't touch the display
         try:
             settings, relics, supports, helpers = b.load_config()
-            super().__init__(settings, relics, supports, helpers, story=story)
+            super().__init__(settings, relics, supports, helpers, story=story, simulation=simulation)
         finally:
             b.Game = real_game
         self.img = img
@@ -65,7 +66,8 @@ def replay(path):
     img = cv2.imread(str(path))
     if img is None:
         return [f"{path.name}: unreadable"]
-    bot = OfflineBot(img, story=path.parent.name == "story")  # reference/story/: Story mode
+    bot = OfflineBot(img, story=path.parent.name == "story",              # reference/story/: Story mode
+                     simulation=path.parent.name == "simulation")    # reference/simulation/
     screen = bot.identify(img)
     out = [f"{path.name} -> {screen or 'unknown'}"]
     if screen is None:
@@ -98,7 +100,8 @@ def replay(path):
 def main(paths):
     logging.disable(logging.CRITICAL)
     files = [Path(p) for p in paths] or (sorted((ROOT / "reference").glob("*.png"))
-                                         + sorted((ROOT / "reference" / "story").glob("*.png")))
+                                         + sorted((ROOT / "reference" / "story").glob("*.png"))
+                                         + sorted((ROOT / "reference" / "simulation").glob("*.png")))
     for f in files:
         print("\n".join(replay(f)))
 

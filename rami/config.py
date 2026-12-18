@@ -5,7 +5,7 @@
   support.yaml          borrow, units to rent
   route_priority.yaml   enabled, order: relic icons that break ties between routes
   settings.yaml         area_step, exit_early, exit_after_deaths, stop_key, log_keep, input_mode,
-                        story_attempts
+                        story_attempts, sim_attempts
 
 Each file keeps its explanatory comments at the top when it is rewritten, and settings.yaml
 keeps every line it isn't asked to change.
@@ -238,6 +238,7 @@ def get_all():
         "input_mode": read_mode(),
         "check_updates": _settings().get("check_updates", True) is not False,
         "story_attempts": int(_settings().get("story_attempts", 10)),
+        "sim_attempts": int(_settings().get("sim_attempts", 5)),
     }
 
 
@@ -317,6 +318,10 @@ def set_all(data):
         tries = _int(data, "story_attempts", 1, 999)
         writes.append(lambda: write_setting("story_attempts", tries,
                                             "Story: stop after losing one battle this many times in a row"))
+    if "sim_attempts" in data:
+        sim_tries = _int(data, "sim_attempts", 1, 10)
+        writes.append(lambda: write_setting("sim_attempts", sim_tries,
+                                            "Simulation: move on after losing one stage this many times in a row"))
     if "input_mode" in data:
         mode = data["input_mode"]
         if mode not in ("automatic", "cursor"):

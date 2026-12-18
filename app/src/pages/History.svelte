@@ -18,7 +18,7 @@
   function sealOf(s: SessionInfo): Seal {
     if (s.name === app.liveSession && app.running) return "live";
     if (!s.complete || s.code !== "0" || /^(config )?error/.test(s.reason ?? "")) return "error";
-    return explainStop(s.reason ?? "")[0] === "asked" || s.reason === "finished" ? "clear" : "stopped";
+    return explainStop(s.reason ?? "")[0] !== "problem" || s.reason === "finished" ? "clear" : "stopped";
   }
   function why(s: SessionInfo, seal: Seal): string {
     if (seal === "live") return "Running now";

@@ -8,6 +8,9 @@
 export const SCREEN_NAMES: Record<string, string> = {
   maze_dive: "Maze Dive menu",
   quest_prep: "Getting ready",
+  sim_menu: "Battle Simulation",
+  sim_stage: "Choosing a stage",
+  sim_prep: "Getting ready",
   loading: "Loading…",
   battle: "Battle",
   victory: "Victory!",
@@ -37,7 +40,7 @@ export const SCREEN_NAMES: Record<string, string> = {
 
 // The katakana tag on the Screen card: decoration, the English name is what you read
 export const SCREEN_TAGS: Record<string, string> = {
-  maze_dive: "メニュー", quest_prep: "準備", loading: "ロード", battle: "バトル", victory: "勝利",
+  maze_dive: "メニュー", quest_prep: "準備", sim_menu: "シミュ", sim_stage: "ステージ", sim_prep: "準備", loading: "ロード", battle: "バトル", victory: "勝利",
   defeat: "敗北", select_relic: "レリック", select_route: "ルート選択", event_result: "イベント",
   shop: "ショップ", mid_shop: "ショップ", support_select: "サポート", select_helper: "ヘルパー",
   helper_list: "ヘルパー", search_results: "リザルト", exit_dialog: "終了", quit_ore_dialog: "確認",
@@ -63,6 +66,8 @@ export const KINDS: Record<Kind, [string, Group]> = {
 };
 
 export const ASKED = ["stop requested", "key pressed", "Ctrl+C", "app closed"];
+// The bot stopped because there was nothing left to play: a normal end, not a problem
+export const FINISHED = ["every open simulation is done", "every open node is cleared"];
 const WARN_WORDS = ["PAUSED", "stopped working", "couldn't", "didn't", "won't", "px wide",
   "battle lost", "cancelled", "Traceback", "killing"];
 const TIME = /^(\d\d:\d\d:\d\d)  (.*)$/;
@@ -71,7 +76,10 @@ const CLICK = /^(?:\[dry-run\] would )?click (.+?) at (\(\d+, \d+\).*)$/;
 export const RUN = /^=== run (\d+) finished — Tatsumiya Ore final total: (\S+) ===/;
 export const NODE_CLEARED = /^=== node (\S+) cleared · nodes (\d+) ===/;   // Story
 export const STORY_NODE = /^story node (\S+) \((cutscene|battle)\)/;
-export const STORY_LOST = /^battle lost on (\S+) \((\d+) of (\d+) tries\)/;
+export const STORY_LOST = /^battle lost on (.+?) \((\d+) of (\d+) tries\)/;   // Story and Simulation
+export const SIM_STAGE = /^simulation (.+?) \((\d+|\?) attempts left\)/;           // "Smart 92", attempts
+export const SIM_STATE = /^simulation (.+?): (done|closed)/;
+export const STAGE_CLEARED = /^=== stage (.+?) cleared · stages (\d+) ===/;
 const NOTE = /^--- (.*) ---$/;
 export const START = /=== session start (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) · (.*?) ===/;
 export const END = /=== session end (\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) · duration (\S+) · runs (\d+) · Ore (\d+) · code (\S+) · exit: (.*) ===/;
@@ -106,9 +114,9 @@ export function classify(msg: string): Kind {
   if (START.test(msg) || END.test(msg)) return "divider";
   if (NOTE.test(msg)) return "note";
   if (SCREEN.test(msg)) return "screen";
-  if (RUN.test(msg) || NODE_CLEARED.test(msg)) return "run";
+  if (RUN.test(msg) || NODE_CLEARED.test(msg) || STAGE_CLEARED.test(msg)) return "run";
   if (CLICK.test(msg)) return "action";
-  if (msg.startsWith("STOPPED:")) return ASKED.some((k) => msg.includes(k)) ? "stopped" : "error";
+  if (msg.startsWith("STOPPED:")) return [...ASKED, ...FINISHED].some((k) => msg.includes(k)) ? "stopped" : "error";
   if (msg.startsWith("resumed")) return "resumed";
   if (msg.includes("Error") || msg.includes("Traceback") || msg.startsWith("  File ")) return "error";
   if (WARN_WORDS.some((w) => msg.includes(w))) return "warning";
@@ -137,6 +145,8 @@ function renderRaw(kind: Kind, msg: string): [string, string] {
   if (kind === "run") {
     const n = NODE_CLEARED.exec(msg);
     if (n) return [`Node ${n[1]} cleared · ${n[2]} so far`, ""];
+    const sg = STAGE_CLEARED.exec(msg);
+    if (sg) return [`Stage ${sg[1]} cleared · ${sg[2]} so far`, ""];
     const m = RUN.exec(msg)!;
     return [`Run ${m[1]} finished · ${(+m[2] || 0).toLocaleString("en")} Tatsumiya Ore`, ""];
   }
@@ -157,11 +167,15 @@ export interface Line { text: string; kao: string; tip?: string }
 
 // [what the press was, her kaomoji, her quips]: the quips take turns so she doesn't repeat herself
 const ACTIONS: [RegExp, string, string[]][] = [
+  // Simulation
+  [/ simulation at /, "(•̀ᴗ•́)و", ["This one next~", "Let's go, simulation time♡"]],
+  [/^click Ready /, "(๑˃ᴗ˂)ﻭ", ["Ready! Obviously~", "Another stage? Easy♡"]],
+  [/Back \(to the simulations\)|Back \(leave this simulation\)/, "(￣ー￣)", ["Done here. Next one~", "Moving on, keep up♡"]],
   // Story
   [/Skip \(fast play\)/, "(￣▽￣)", ["Fast-forwarding the boring talking part~", "Reading is for slowpokes♡"]],
   [/scene menu/, "(・ω・)", ["Let's see that menu~"]],
   [/top choice/, "(￣ー￣)", ["I picked for you, you'd take forever♡", "Obviously this one~"]],
-  [/^Pressed helper/, "(｡•ᴗ•｡)", ["Borrowing someone strong. Unlike you♡", "Same element, see? I pay attention~"]],
+  [/^click helper /, "(｡•ᴗ•｡)", ["Borrowing someone strong. Unlike you♡", "Same element, see? I pay attention~"]],
   [/Add Helper/, "(・ω・)", ["We need a helper. You're not enough~"]],
   [/Deploy/, "(๑˃ᴗ˂)ﻭ", ["Deploy! Watch me carry♡", "Off we go~"]],
   [/Play Scenario/, "♪", ["Story time~ I'll read it super fast♡"]],
@@ -196,14 +210,19 @@ export function voice(e: Entry): Line | null {
     case "run": {
       const n = NODE_CLEARED.exec(msg);
       if (n) return { text: `Node ${n[1]} cleared! That's ${n[2]} already. Too easy♡`, kao: "✧◝(⁰▿⁰)◜✧" };
+      const sg = STAGE_CLEARED.exec(msg);
+      if (sg) return { text: `Stage ${sg[1]} down! ${sg[2]} already. Simulations are child's play♡`, kao: "✧◝(⁰▿⁰)◜✧" };
       const m = RUN.exec(msg)!;
       const ore = (+m[2] || 0).toLocaleString("en");
       return { text: `Run ${m[1]} clear! +${ore} Ore. Way better than you'd do♡`, kao: "✧◝(⁰▿⁰)◜✧" };
     }
     case "resumed":
       return { text: "Finally! Don't hide the game from me again, zako♡", kao: "(ﾉ◕ヮ◕)ﾉ" };
-    case "stopped":
+    case "stopped": {
+      const [kind, title, help, brat] = explainStop(msg.slice(9));
+      if (kind === "done") return { text: brat ?? title ?? "All done", kao: "✧◝(⁰▿⁰)◜✧", tip: [title, help].filter(Boolean).join(". ") };
       return { text: "Ehh, done already? Fine~ You owe me♡", kao: "( ˘ω˘ )" };
+    }
     case "error": {
       if (!msg.startsWith("STOPPED:")) return { text: `Ow! ${natural(msg)}`, kao: "(；・∀・)" };
       const [, title, help, brat] = explainStop(msg.slice(9));
@@ -217,6 +236,11 @@ export function voice(e: Entry): Line | null {
       return { text: `Hmm? ${natural(msg)}`, kao: "(・_・;)" };
     }
     case "info": {
+      if (msg.startsWith("mode: simulation")) return { text: "Simulations? I'll do every one that's open. Watch and learn~", kao: "(￣▽￣)" };
+      const sim = SIM_STATE.exec(msg);
+      if (sim) return sim[2] === "closed"
+        ? { text: `${sim[1]} is closed today. Lucky you, less work~`, kao: "(￣ー￣)" }
+        : { text: `${sim[1]} is done for today. Next!`, kao: "(•̀ᴗ•́)و" };
       if (msg.startsWith("mode: story")) return { text: "Story mode~ I'll skip through it all, you just watch♡", kao: "(￣▽￣)" };
       const route = /^(event|risky battle|battle battle) node selected$/.exec(msg);
       if (route) {
@@ -257,6 +281,8 @@ const STOP_HELP: [string[], string, string, string][] = [
     "Restore the game window (not minimised, on this desktop), then press Start.", "Hey! Where did the game go? Bring it back~"],
   [["stayed covered"], "The game stayed covered for too long",
     "Keep the game visible: put R.A.M.I. beside it, not on top. Then press Start.", "You covered the game for ages, so I quit. Hmph♡"],
+  [["every open simulation is done"], "Every open simulation is done",
+    "Each open simulation is out of attempts for today, or lost one stage too often. Closed ones unlock on their days.", "Done with all of them~ Come back tomorrow, zako♡"],
   [["every open node is cleared"], "Every open node is cleared",
     "The next node is still locked (the game shows when it unlocks). Press Start again after that.", "All done~ The next part is still locked, so we wait. Patience, zako♡"],
   [["under maintenance"], "The game is under maintenance",
@@ -279,12 +305,13 @@ const STOP_HELP: [string[], string, string, string][] = [
     "Nothing is lost: the log file is complete. Press Start to carry on.", "I got cut off before I could stop. Rude~"],
 ];
 
-/** ["asked", null, null, null] for a stop you asked for; otherwise ["problem", headline, what to do,
- *  RAMI's line]. */
-export function explainStop(reason: string): ["asked" | "problem", string | null, string | null, string | null] {
+/** ["asked", null, null, null] for a stop you asked for; ["done", …] when nothing was left to play;
+ *  otherwise ["problem", headline, what to do, RAMI's line]. */
+export function explainStop(reason: string): ["asked" | "done" | "problem", string | null, string | null, string | null] {
   const r = (reason || "").trim();
   if (ASKED.some((k) => r.includes(k)) && !r.includes("didn't stop within")) return ["asked", null, null, null];
-  for (const [words, title, help, brat] of STOP_HELP) if (words.some((w) => r.includes(w))) return ["problem", title, help, brat];
+  const kind = FINISHED.some((k) => r.includes(k)) ? "done" : "problem";
+  for (const [words, title, help, brat] of STOP_HELP) if (words.some((w) => r.includes(w))) return [kind, title, help, brat];
   const title = "The bot stopped: " + natural(r.split(" — screenshot:")[0]);
   return ["problem", title, "Check the game, then press Start. The Log has the details.", `Ehh? ${title}`];
 }

@@ -15,6 +15,7 @@ import yaml
 from . import humanize as hz
 from . import vision as v
 from .config import read_route
+from .simulation import SIM_FORBIDDEN, SIM_NAMES, SimulationMixin
 from .story import STORY_FORBIDDEN, STORY_NAMES, StoryMixin
 from .game import REF_H, Game, GameNotFound, StopKey
 
@@ -104,6 +105,8 @@ FORBIDDEN = {
 VERIFY_ALSO = {"story_choice": {"story_scene"}}   # what the screen may look like under the pointer
 
 for _screen, _rects in STORY_FORBIDDEN.items():   # Story's screens (rami/story.py)
+    FORBIDDEN[_screen] = list(dict.fromkeys(FORBIDDEN.get(_screen, []) + _rects))
+for _screen, _rects in SIM_FORBIDDEN.items():     # Battle Simulation's (rami/simulation.py)
     FORBIDDEN[_screen] = list(dict.fromkeys(FORBIDDEN.get(_screen, []) + _rects))
 
 # Battle HUD
@@ -198,12 +201,14 @@ def looks_loading(img):
     return not marked.any() or bool(((mid[..., 0] >= 95) & (mid[..., 0] <= 115))[marked].mean() > 0.8)
 
 
-class Bot(StoryMixin):
+class Bot(StoryMixin, SimulationMixin):
     def __init__(self, settings: dict, relic_priority: list[str], support_priority: list[str],
-                 helper_priority: list[dict], dry_run=False, story=False):
+                 helper_priority: list[dict], dry_run=False, story=False, simulation=False):
         self.s = settings
         self.story = story   # Story (Main Quest) instead of Maze Dive: rami/story.py
         self.story_setup()
+        self.sim = simulation   # Battle Simulation: rami/simulation.py
+        self.sim_setup()
         self.relics = relic_priority
         self.supports = support_priority
         self.helpers = helper_priority
@@ -224,7 +229,7 @@ class Bot(StoryMixin):
         self.last_action = (None, 0.0)
         self.last_press = (None, 0.0, 0)
         self.shop_left_at = 0.0           # when Done / OK last took the bot out of the shop   # (screen, label), when, how many presses in a row
-        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"} | STORY_NAMES
+        self.screen_names = {n for n, _, _ in SCREENS} | {n for n, _, _ in OVERLAYS} | {"event_choice"} | STORY_NAMES | SIM_NAMES
         # per-battle state
         self.speed_clicks = 0
         self.last_speed_click = 0.0
@@ -365,6 +370,8 @@ class Bot(StoryMixin):
         return []
 
     def identify(self, img):
+        if self.sim:
+            return self.identify_sim(img)
         if self.story:
             return self.identify_story(img)
         if self.event_options(img):
@@ -1163,6 +1170,8 @@ class Bot(StoryMixin):
 
     def handlers(self):
         """Which handler each screen uses (the main loop and tests/regression.py share this)."""
+        if self.sim:
+            return self.sim_handlers()
         if self.story:
             return self.story_handlers()
         return {
@@ -1291,7 +1300,9 @@ class Bot(StoryMixin):
         finally:
             self.game.close()
             got = [o for o in self.ore_log if o is not None]
-            if self.story:
+            if self.sim:
+                log.info("simulation stages cleared: %d", self.stages_cleared)
+            elif self.story:
                 log.info("story nodes cleared: %d", self.nodes_cleared)
             else:
                 log.info("runs completed: %d, Tatsumiya Ore earned: %d", self.runs, sum(got))

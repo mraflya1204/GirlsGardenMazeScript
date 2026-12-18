@@ -1,10 +1,14 @@
 // The window's state, fed by the bot's output lines. Each screen reads from here.
-import { backend, type Config } from "./backend.ts";
-import { NODE_CLEARED, RUN, START, STORY_LOST, STORY_NODE, TOTALS, entry, explainStop, floorOf, voice, type Entry, type Floor, type Line } from "./wording.ts";
+import { backend, type Config, type Mode } from "./backend.ts";
+import { NODE_CLEARED, RUN, SIM_STAGE, SIM_STATE, STAGE_CLEARED, START, STORY_LOST, STORY_NODE, TOTALS, entry, explainStop, floorOf, voice, type Entry, type Floor, type Line } from "./wording.ts";
 
 // What RAMI says before a start, on each tab
 export const GREETING: Line = { text: "Ehh~ you want ME to do your Maze Dive? Fine. Open it and press Start, zako♡", kao: "(￣▽￣)" };
 export const STORY_GREETING: Line = { text: "Story? You can't even tap through it yourself? Open Main Quest and press Start~", kao: "(￢‿￢)" };
+export const SIM_GREETING: Line = { text: "Simulations~ Open Battle Simulation and press Start. I'll do every open one♡", kao: "(￣▽￣)" };
+const GREETINGS = [GREETING.text, STORY_GREETING.text, SIM_GREETING.text];
+/** A tab's greeting, said when the tab opens while RAMI is still just greeting. */
+export function greet(l: Line) { if (!app.running && GREETINGS.includes(app.line.text)) app.say(l); }
 
 export type Status = "idle" | "running" | "paused" | "stopping" | "stopped" | "problem";
 export const STATUS_TEXT: Record<Status, string> = {
@@ -22,16 +26,19 @@ class AppState {
   floorSeq = $state(0);                       // bumps when a floor is added (pop animation)
   runSeq = $state(0);                         // bumps when a run finishes (stamp, counter pop)
   line = $state<Line & { seq: number }>({ ...GREETING, seq: 0 });
-  mode = $state<"dive" | "story">("dive");   // what the bot is (or was last) playing
+  mode = $state<Mode>("dive");                // what the bot is (or was last) playing
   node = $state("");                          // Story: the node it's on ("7-3")
   nodeKind = $state("");                      // "cutscene" or "battle"
   nodes = $state(0);                          // Story: nodes cleared this session
   losses = $state(0);                         // Story: battles lost on this node in a row
+  // Simulation: node is "Smart 92", nodes the stages cleared, losses on that stage
+  simLeft = $state<number | null>(null);      // attempts left today in the current simulation
+  sims = $state<Record<string, "current" | "done" | "closed">>({});
   entries = $state<Entry[]>([]);              // this session's lines, for the Log
   liveSession = $state<string | null>(null); // this session's log file name
   config = $state<Config | null>(null);
   version = $state("");
-  tab = $state<"dive" | "story" | "log" | "history" | "settings">("dive");
+  tab = $state<"dive" | "story" | "sim" | "log" | "history" | "settings">("dive");
   alerts = $state(0);
   logRequest = $state<string | null>(null);   // History asks the Log to open this session                         // warnings since the Log was last looked at
   private problem = false;
@@ -77,14 +84,14 @@ class AppState {
 
   say(l: Line) { this.line = { ...l, seq: this.line.seq + 1 }; }
 
-  async start(story = false) {
+  async start(mode: Mode = "dive") {
     if (this.running) return;
-    this.mode = story ? "story" : "dive";
-    this.node = ""; this.nodeKind = ""; this.nodes = 0; this.losses = 0;
+    this.mode = mode;
+    this.node = ""; this.nodeKind = ""; this.nodes = 0; this.losses = 0; this.simLeft = null; this.sims = {};
     this.entries = []; this.runs = 0; this.ore = 0; this.floors = []; this.cleared = false;
     this.screen = ""; this.frame = null; this.problem = false; this.liveSession = null;
     this.status = "running";
-    try { await backend.start(story); } catch (err) {
+    try { await backend.start(mode); } catch (err) {
       this.status = "problem";
       this.say({ text: `Ehh? I couldn't start: ${err}`, kao: "(｡•́︿•̀｡)" });
     }
@@ -123,6 +130,20 @@ class AppState {
       this.runSeq++;
     }
     if (msg.startsWith("mode: story")) this.mode = "story";
+    if (msg.startsWith("mode: simulation")) this.mode = "sim";
+    const ss = SIM_STAGE.exec(msg);
+    if (ss) {
+      if (ss[1] !== this.node) this.losses = 0;
+      this.node = ss[1];
+      this.simLeft = ss[2] === "?" ? null : +ss[2];
+      const name = ss[1].replace(/ (\d+|\?)$/, "");
+      for (const k in this.sims) if (this.sims[k] === "current") delete this.sims[k];
+      this.sims[name] = "current";
+    }
+    const st = SIM_STATE.exec(msg);
+    if (st) this.sims[st[1]] = st[2] as "done" | "closed";
+    const sc2 = STAGE_CLEARED.exec(msg);
+    if (sc2) { this.nodes = +sc2[2]; this.losses = 0; this.runSeq++; }
     const sn = STORY_NODE.exec(msg);
     if (sn) { if (sn[1] !== this.node) this.losses = 0; this.node = sn[1]; this.nodeKind = sn[2]; }
     const nc = NODE_CLEARED.exec(msg);

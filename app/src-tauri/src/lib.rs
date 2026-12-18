@@ -241,14 +241,19 @@ fn pump<R: Runtime>(stream: impl Read, app: &AppHandle<R>, state: &Arc<Mutex<Bot
 }
 
 #[tauri::command]
-fn start_bot<R: Runtime>(app: AppHandle<R>, st: State<Rami>, story: Option<bool>) -> Result<(), String> {
+fn start_bot<R: Runtime>(app: AppHandle<R>, st: State<Rami>, mode: Option<String>) -> Result<(), String> {
     let root = st.root.clone();
     let mut bot = st.bot.lock().unwrap();
     if bot.child.is_some() || bot.closing {
         return Ok(());
     }
     let _ = fs::remove_file(root.join("STOP"));
-    let args: &[&str] = if story.unwrap_or(false) { &["--story"] } else { &[] };
+    // "story": the Main Quest; "sim": Battle Simulation; anything else: Maze Dive
+    let args: &[&str] = match mode.as_deref() {
+        Some("story") => &["--story"],
+        Some("sim") => &["--simulation"],
+        _ => &[],
+    };
     let mut child = bot_command(&root, args)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

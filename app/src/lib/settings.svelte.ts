@@ -4,12 +4,13 @@
 import { backend, type Config } from "./backend.ts";
 import { app } from "./store.svelte.ts";
 
-export type Page = "relics" | "routes" | "shop" | "support" | "story" | "general";
-export const PAGE_IDS: Page[] = ["relics", "routes", "shop", "support", "story", "general"];
+export type Page = "relics" | "routes" | "shop" | "support" | "story" | "sim" | "general";
+export const PAGE_IDS: Page[] = ["relics", "routes", "shop", "support", "story", "sim", "general"];
 export const FIELDS: Record<Page, (keyof Config)[]> = {
   relics: ["relics"],
   routes: ["route"],
   story: ["story_attempts"],
+  sim: ["sim_attempts"],
   shop: ["shop"],
   support: ["borrow", "units"],
   general: ["area_step", "exit_early", "exit_after_deaths", "stop_key", "log_keep"],

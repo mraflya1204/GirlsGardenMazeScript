@@ -2,6 +2,8 @@
 // logs, folders. In the app this is the Rust side (src-tauri); in a plain browser during
 // development (`npm run dev`) a mock bot replays a made-up session instead.
 
+export type Mode = "dive" | "story" | "sim";
+
 export interface ShopRow {
   menu: "type_gear" | "artifacts" | "mining";
   enabled: boolean;
@@ -26,6 +28,7 @@ export interface Config {
   input_mode: "automatic" | "cursor";
   check_updates: boolean;
   story_attempts: number;   // Story: stop after this many lost battles on one node
+  sim_attempts: number;     // Simulation: move on after this many lost battles on one stage
 }
 export interface SessionInfo {
   name: string;            // 2026-12-14_01-10-17.log
@@ -45,7 +48,7 @@ export interface Release { tag: string; size: number }
 
 export interface Backend {
   info(): Promise<AppInfo>;
-  start(story?: boolean): Promise<void>;   // story: Main Quest instead of Maze Dive
+  start(mode?: Mode): Promise<void>;   // what to play: Maze Dive (default), Story or Simulation
   stop(why?: string): Promise<void>;
   running(): Promise<boolean>;
   /** A line of the bot's output (or the window's own "--- … ---" note). */
@@ -76,7 +79,7 @@ async function tauriBackend(): Promise<Backend> {
   const { listen } = await import("@tauri-apps/api/event");
   return {
     info: () => invoke("app_info"),
-    start: (story) => invoke("start_bot", { story: !!story }),
+    start: (mode) => invoke("start_bot", { mode: mode ?? "dive" }),
     stop: (why = "") => invoke("stop_bot", { why }),
     running: () => invoke("bot_running"),
     onLine: (cb) => void listen<string>("bot-line", (e) => cb(e.payload)),

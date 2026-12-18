@@ -108,7 +108,7 @@ nav button[aria-selected="true"] { background: linear-gradient(135deg, var(--pin
 @keyframes enter { from { opacity: 0; transform: translateY(8px); } }
 
 /* ------------------------------------------------------------------ Dive */
-#dive, #story { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); grid-template-rows: 1fr auto; gap: 22px 22px; }
+#dive, #story, #sim { grid-template-columns: minmax(0, 2fr) minmax(320px, 1fr); grid-template-rows: 1fr auto; gap: 22px 22px; }
 .scene { padding: 12px; display: flex; }
 .cg { position: relative; flex: 1; border-radius: 18px; overflow: hidden; min-height: 0;
   background: repeating-linear-gradient(-45deg, rgba(255,255,255,.5) 0 14px, transparent 14px 28px), linear-gradient(135deg, var(--pink-soft), #e4dcff);
@@ -435,7 +435,7 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 /* small windows (down to the 1024 x 700 minimum) */
 @media (max-height: 820px), (max-width: 1280px) {
   .app { padding: 12px 52px 14px 18px; gap: 14px; }
-  #dive, #story, .counters { gap: 14px; }
+  #dive, #story, #sim, .counters { gap: 14px; }
   .talk { padding: 14px 20px; gap: 18px; }
   .portrait { width: 84px; height: 84px; }
   .portrait img { width: 68px; height: 68px; }
@@ -452,7 +452,7 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
   .menucard { grid-template-columns: 40px 104px auto 1fr auto; gap: 12px; padding: 12px 14px; }
   .menucard .order { font-size: 28px; }
   .menucard .mname { font-size: 17px; }
-  #dive, #story { grid-template-rows: minmax(0, 1fr) auto; }
+  #dive, #story, #sim { grid-template-rows: minmax(0, 1fr) auto; }
   .counters, .counter { min-height: 0; }
   .counter { padding: 16px 20px; }
   .where-card { padding-left: 24px; gap: 4px; }
@@ -477,7 +477,7 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
   .stepnum { width: 70px; font-size: 28px; }
   .optcard .inline { margin-left: 0; gap: 10px; }
 }
-#story, #log, #settings, #history, .pagewrap, .screen > * { min-width: 0; }
+#story, #sim, #log, #settings, #history, .pagewrap, .screen > * { min-width: 0; }
 .small-btn, .btn { white-space: nowrap; }
 .pagewrap > section > .page, .support { min-height: 0; }
 .support .form { overflow: auto; min-height: 0; }
@@ -516,3 +516,24 @@ button.slot { display: block; width: 100%; text-align: left; font: inherit; colo
 .tries { position: absolute; bottom: 14px; left: 18px; font-size: 13px; font-weight: 700; color: var(--peach);
   border: 2px solid var(--peach); border-radius: var(--r-pill); padding: 2px 10px; }
 @media (prefers-reduced-motion: reduce) { .film.rolling i { animation: none; } }
+
+/* Simulation: the five simulations as chips (current glows, done ✓, closed 🔒), and the stage card */
+.sims { display: flex; gap: 6px; margin-top: 18px; flex-wrap: wrap; }
+.sim { min-width: 40px; height: 30px; padding: 0 8px; border-radius: var(--r-pill); display: grid; place-items: center;
+  font-size: 12px; font-weight: 800; letter-spacing: .5px; color: #fff; opacity: .55; }
+.sim.all { background: linear-gradient(90deg, #ef4b6c, #f5a623, #f2d43c, #39b46c, #3d7be0, #9b59d0); }
+.sim.red { background: #e24561; } .sim.blue { background: #3d7be0; } .sim.green { background: #3aa864; } .sim.orange { background: #ef8a2c; }
+.sim.current { opacity: 1; box-shadow: 0 0 0 3px var(--panel-solid), 0 0 0 5px var(--pink); transform: scale(1.08); }
+/* done: hollow (its colour as the outline and text); closed: grey and crossed out */
+.sim.done { opacity: 1; background: var(--panel-solid) !important; color: var(--ink); box-shadow: inset 0 0 0 2px currentColor; }
+.sim.done.red { color: #e24561; } .sim.done.blue { color: #3d7be0; } .sim.done.green { color: #3aa864; } .sim.done.orange { color: #ef8a2c; } .sim.done.all { color: #9b59d0; }
+.sim.closed { background: var(--ink-soft) !important; color: var(--panel-solid); opacity: .6; text-decoration: line-through; }
+.counter .spark.sim-name { font-family: var(--display, inherit); font-size: 18px; font-weight: 800; letter-spacing: .5px;
+  max-width: calc(100% - 120px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: right; }
+@media (max-width: 1100px) { .counter .spark.sim-name { font-size: 15px; } .sim { min-width: 34px; padding: 0 6px; font-size: 11px; } }
+.tries.left { color: var(--lav, #8b7cf6); border-color: currentColor; }
+
+/* Six tabs: tighter at narrow widths so the header still fits in one row */
+nav button { white-space: nowrap; }
+@media (max-width: 1200px) { nav button { padding: 8px 12px; } }
+@media (max-width: 1060px) { nav button { padding: 7px 9px; font-size: 14px; } header .brand h1 { font-size: 30px; } }

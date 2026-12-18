@@ -30,6 +30,8 @@ def main():
                     help="only recognise screens and log what it would click; never clicks")
     ap.add_argument("--story", action="store_true",
                     help="play the Main Quest story (cutscenes and battles) instead of Maze Dive")
+    ap.add_argument("--simulation", action="store_true",
+                    help="play every open Battle Simulation in turn instead of Maze Dive")
     args = ap.parse_args()
 
     for stream in (sys.stdout, sys.stderr):  # "—" and other non-ASCII on a Windows console
@@ -66,7 +68,11 @@ def main():
             if args.story:
                 log.info("mode: story — Main Quest, node after node (gives up after %s lost battles on one node)",
                          settings.get("story_attempts", 10))
-            bot = Bot(*config, dry_run=args.dry_run, story=args.story)
+            if args.simulation:
+                log.info("mode: simulation — Battle Simulation, every open one in turn (moves on after %s lost battles on one stage)",
+                         settings.get("sim_attempts", 5))
+            bot = Bot(*config, dry_run=args.dry_run, story=args.story and not args.simulation,
+                      simulation=args.simulation)
             bot.run()
     except KeyboardInterrupt:
         code, reason = 130, "Ctrl+C"

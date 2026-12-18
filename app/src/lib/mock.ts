@@ -11,6 +11,10 @@ const FRAMES: Record<string, string> = {
   story_menu: "story/menu_battle.png", story_scene: "story/scene_skip_on.png", story_choice: "story/choice.png",
   story_reward: "story/reward.png", squad: "story/squad_helper_picked.png", level_up: "story/level_up.png",
 };
+const SIM_FRAMES: Record<string, string> = {
+  sim_menu: "simulation/menu.png", sim_stage: "simulation/after_next.png", sim_prep: "simulation/prep.png",
+  battle: "story/battle.png", victory: "simulation/victory.png",
+};
 const STORY_FRAMES: Record<string, string> = { quest_prep: "story/prep_ready.png", battle: "story/battle.png", victory: "story/victory.png" };
 const RELICS = ["Omega Mineral", "Tatsumiya Collector", "Silent Device", "Battle Sync", "Vital Core", "Phase Shift"];
 const pick = <T>(a: T[]) => a[Math.floor(Math.random() * a.length)];
@@ -62,6 +66,27 @@ function storyScript(chapter: number, node: number, cleared: number): string[] {
   return s;
 }
 
+// One simulation: a few stages until its attempts run out (now and then a lost battle)
+function simScript(name: string, stage: number, left: number, cleared: { n: number }): string[] {
+  const s = ["screen: sim_menu", `click ${name} simulation ${at(1772, 595)}`];
+  let losses = 0;
+  while (left > 0) {
+    s.push("screen: sim_stage", `simulation ${name} ${stage} (${left} attempts left)`, `click Ready ${at(1757, 945)}`,
+      "screen: sim_prep", `click Deploy ${at(1685, 946)}`, "screen: loading", "screen: battle", `click Skip ${at(1809, 93)}`);
+    left--;
+    if (Math.random() < 0.25) {
+      losses++;
+      s.push("screen: defeat", `battle lost on ${name} ${stage} (${losses} of 5 tries)`, `click Retry ${at(1677, 933)}`);
+      continue;
+    }
+    losses = 0;
+    s.push("screen: victory", `=== stage ${name} ${stage} cleared · stages ${++cleared.n} ===`, `click Next ${at(1677, 931)}`);
+    stage++;
+  }
+  s.push("screen: sim_stage", `simulation ${name}: done (no attempts left today)`, `click Back (to the simulations) ${at(78, 52)}`);
+  return s;
+}
+
 const now = () => new Date().toTimeString().slice(0, 8);
 const stamp = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")} ${d.toTimeString().slice(0, 8)}`;
 
@@ -83,12 +108,13 @@ export function mockBackend(): Backend {
   const speed = +(q.get("speed") || 700);
   const lines: ((l: string) => void)[] = [], exits: ((c: number | null) => void)[] = [], frames: ((s: string, u: string) => void)[] = [];
   let timer: ReturnType<typeof setInterval> | null = null, queue: string[] = [], run = 0, runs = 0, ore = 0, started = new Date();
-  let story = false, node = 2;
+  let story = false, sim = false, node = 2, simQueue: string[] = [];
+  const cleared = { n: 0 };
   const emit = (msg: string) => {
     const line = msg.startsWith("--- ") ? msg : `${now()}  ${msg}`;
     lines.forEach((cb) => cb(line));
     const sc = /^screen: (\S+)/.exec(msg);
-    const pic = sc && ((story && STORY_FRAMES[sc[1]]) || FRAMES[sc[1]]);
+    const pic = sc && ((story && STORY_FRAMES[sc[1]]) || (sim && SIM_FRAMES[sc[1]]) || FRAMES[sc[1]]);
     if (sc && pic) setTimeout(() => frames.forEach((cb) => cb(sc[1], `/dev-reference/${pic}`)), 150);
     const r = /=== run (\d+) finished — Tatsumiya Ore final total: (\d+)/.exec(msg);
     if (r) { runs = +r[1]; ore += +r[2]; }
@@ -97,8 +123,9 @@ export function mockBackend(): Backend {
     if (timer) clearInterval(timer);
     timer = null;
     emit(`STOPPED: ${reason}`);
-    emit(story ? `story nodes cleared: ${run}` : `runs completed: ${runs}, Tatsumiya Ore earned: ${ore}`);
+    emit(sim ? `simulation stages cleared: ${cleared.n}` : story ? `story nodes cleared: ${run}` : `runs completed: ${runs}, Tatsumiya Ore earned: ${ore}`);
     if (story) { runs = run; ore = 0; }
+    if (sim) { runs = cleared.n; ore = 0; }
     const secs = Math.round((Date.now() - started.getTime()) / 1000);
     emit(`=== session end ${stamp(new Date())} · duration ${Math.floor(secs / 3600)}:${String(Math.floor(secs % 3600 / 60)).padStart(2, "0")}:${String(secs % 60).padStart(2, "0")} · runs ${runs} · Ore ${ore} · code 0 · exit: ${reason} ===`);
     exits.forEach((cb) => cb(0));
@@ -118,21 +145,30 @@ export function mockBackend(): Backend {
       { name: "Midsummer Mermaid", owner: "", rarity: "Any", type: "EN", attribute: "Shy" },
     ],
     area_step: 20, exit_early: true, exit_after_deaths: 2, stop_key: "End", log_keep: 50, input_mode: "automatic", check_updates: true,
-    story_attempts: 10,
+    story_attempts: 10, sim_attempts: 5,
   };
   const b: Backend = {
     info: async () => ({ version: "dev", root: "(mock)", platform: "browser" }),
-    start: async (st) => {
+    start: async (mode) => {
       if (timer) return;
-      started = new Date(); run = 0; runs = 0; ore = 0; story = !!st; node = 2;
+      started = new Date(); run = 0; runs = 0; ore = 0; story = mode === "story"; sim = mode === "sim"; node = 2;
+      cleared.n = 0;
+      simQueue = ["All Attributes", "Aggressive", "Smart"];
       const name = fileOf(stamp(started));
       queue = [`=== session start ${stamp(started)} · R.A.M.I. dev · dry run off · file ${name} ===`,
         "settings: control automatic · exit early after 2 deaths · floor step 20 · stop key End · keep 50 logs",
         ...(story ? ["mode: story — Main Quest, node after node (gives up after 10 lost battles on one node)"] : []),
+        ...(sim ? ["mode: simulation — Battle Simulation, every open one in turn (moves on after 5 lost battles on one stage)"] : []),
         "bot started — press End in the game (or run stop.sh / Ctrl+C) to stop"];
       timer = setInterval(() => {
+        if (!queue.length && sim) {
+          const next = simQueue.shift();
+          if (!next) { finish("every open simulation is done"); return; }
+          queue = simScript(next, 91 + Math.floor(Math.random() * 10), 3 + Math.floor(Math.random() * 4), cleared);
+          if (next === "Smart") queue.push("screen: sim_menu", "simulation Shy: closed today", "simulation Cute: closed today");
+        }
         if (!queue.length && story) { queue = storyScript(7, node, run); run++; node = node % 8 + 1; }
-        if (!queue.length) queue = runScript(++run);
+        if (!queue.length && !story && !sim) queue = runScript(++run);
         emit(queue.shift()!);
       }, speed);
     },
@@ -170,6 +206,6 @@ export function mockBackend(): Backend {
     onUpdateProgress: (cb) => { progressCb = cb; },
     ask: async (message) => window.confirm(message),
   };
-  if (q.get("autostart")) setTimeout(() => b.start(q.get("tab") === "story"), 300);
+  if (q.get("autostart")) setTimeout(() => b.start(q.get("tab") === "story" ? "story" : q.get("tab") === "sim" ? "sim" : "dive"), 300);
   return b;
 }

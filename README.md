@@ -1,7 +1,8 @@
 # R.A.M.I. (Routine Automation & Maze Intelligence)
 
-R.A.M.I. plays two parts of the game **Muv-Luv Girls Garden X** for you: **Maze Dive** and the
-**Main Quest** story. It looks at the game window and presses the buttons, until you stop it.
+R.A.M.I. plays three parts of the game **Muv-Luv Girls Garden X** for you: **Maze Dive**, the
+**Main Quest** story and **Battle Simulation**. It looks at the game window and presses the
+buttons, until you stop it.
 
 ![The Dive tab of R.A.M.I. while the bot plays Maze Dive](docs/images/tab-dive.webp)
 
@@ -26,6 +27,7 @@ R.A.M.I. plays two parts of the game **Muv-Luv Girls Garden X** for you: **Maze 
 - [Control: how the bot presses the game](#control-how-the-bot-presses-the-game)
 - [Maze Dive](#maze-dive)
 - [Story](#story)
+- [Simulation](#simulation)
 - [When the bot stops or pauses](#when-the-bot-stops-or-pauses)
 - [Buttons that the bot never presses](#buttons-that-the-bot-never-presses)
 - [The window](#the-window)
@@ -47,6 +49,8 @@ R.A.M.I. plays two parts of the game **Muv-Luv Girls Garden X** for you: **Maze 
 | **Session** | The time from one Start to the next stop. Each session has one log file. |
 | **Run** | One full Maze Dive, from *Prepare* to the end-of-run shop. |
 | **Node** | One step of the Main Quest, for example `7-3` (chapter 7, node 3). A node is a cutscene or a battle. |
+| **Simulation** | One of the five cards on the Battle Simulation menu: All Attributes, Aggressive, Smart, Shy, Cute. |
+| **Attempt** | One battle in a simulation. Each simulation has 10 attempts each day. A victory and a defeat each use one attempt. |
 | **Template** | A small picture of a title or a button of the game (folder `templates/`). The bot finds templates in the game picture to recognise a screen. |
 | **OCR** | Optical character recognition: the bot reads text in the game picture (for example relic names). R.A.M.I. uses Tesseract OCR. |
 | **Unknown screen** | A screen that the bot does not recognise. |
@@ -111,10 +115,10 @@ Run `./install-desktop.sh` again after you move the folder.
 
 1. Open the game.
 2. For Maze Dive: go to any Maze Dive screen. For Story: open the Main Quest menu or the Story
-   Event menu.
+   Event menu. For Simulation: open the Battle Simulation menu.
 3. Put the window **next to** the game, not on top of it. If the window covers the game, the bot
    pauses. It does not press a window that is not the game.
-4. Select the **Dive** tab or the **Story** tab, then press **Start** (Ctrl+Enter).
+4. Select the **Dive**, **Story** or **Simulation** tab, then press **Start** (Ctrl+Enter).
 
 ### Stop
 
@@ -133,6 +137,7 @@ Do one of these:
 ```sh
 .venv/bin/python -m rami            # play Maze Dive
 .venv/bin/python -m rami --story    # play the Main Quest
+.venv/bin/python -m rami --simulation  # play every open Battle Simulation
 .venv/bin/python -m rami --dry-run  # recognise screens and log the presses, but do not press
 ```
 
@@ -274,6 +279,36 @@ The Story mode plays the Main Quest, one node after the other. It plays the stor
 depend mostly on luck. A victory resets the count. To change the number, go to
 Settings → Story.
 
+## Simulation
+
+![The Simulation tab of R.A.M.I.](docs/images/tab-simulation.webp)
+
+The Simulation mode plays each open simulation in turn, from the top of the menu to the bottom:
+All Attributes, Aggressive, Smart, Shy, Cute.
+
+1. Open the Battle Simulation menu in the game.
+2. Select the **Simulation** tab in the window, then press **Start**.
+
+| Screen | Action |
+|---|---|
+| Battle Simulation menu | Press the first open simulation that is not finished. A closed simulation is dark and shows "Unlocks on …": the bot skips it. |
+| Stage screen of a simulation | Read the attempts left. If the simulation is finished (see below), press *Back* (‹). Otherwise, press *Ready*. |
+| Quest Preparation | If the simulation is finished, press *Back*. Otherwise, press *Deploy* (*Add Helper* first, if the game shows it). |
+| Battle, Victory | The same as in Maze Dive (x3, *Skip*, *Next*). *Next* goes back to the stage screen, with the next stage. |
+| Defeat | Press *Retry*. When the bot has lost the stage the set number of times, it presses *Next* if the screen has it. |
+| LEVEL UP | Press outside the pop-up. |
+
+**A simulation is finished for today** when:
+
+- it has **0 attempts left**, or
+- the bot lost **the same stage 5 times in a row**. A victory resets the count. To change the
+  number (1–10), go to Settings → Simulation. This number is separate from the Story number.
+
+When every open simulation is finished, the bot stops.
+
+The bot presses *Back* only in a simulation (the stage screen and Quest Preparation), to go to
+the next simulation. It never presses *Back* in Story.
+
 ## When the bot stops or pauses
 
 The bot **stops** when:
@@ -287,6 +322,7 @@ The bot **stops** when:
 - in Story: it lost the same battle 10 times in a row (the number is a setting).
 - in Story: the button on the menu shows **CLEAR**. This means that you cleared every open node,
   and the next node is still locked ("Unlocks in …"). Press Start again after the node unlocks.
+- in Simulation: every open simulation is finished for today.
 
 The bot **pauses** when:
 
@@ -304,10 +340,12 @@ also when it is faint.
 - On result screens: *Home*, *Battle Report*, *Student Info*, *Item List*.
 - In Story: *Difficulty*, *Rewards*, *Ranking*, *Winning Form.*, *Formations*, *Auto*, *Reset*,
   and the Log, Auto, Settings and Fullscreen buttons of a cutscene.
+- In Simulation: *Ranking*, the bottom bar (Home … Shop), the group chat, *Winning Form.*,
+  *Formations* and *Auto*.
 
 ## The window
 
-The window has five tabs. Ctrl+1 to Ctrl+5 select them. Changes in Settings apply at the next Start.
+The window has six tabs. Ctrl+1 to Ctrl+6 select them. Changes in Settings apply at the next Start.
 
 ### Dive
 
@@ -321,6 +359,14 @@ Ore of this session. The tab also has Start, Stop and the Control switch.
 The same layout for the Main Quest: the picture of the game, the screen, the current node, and
 the number of nodes cleared in this session. After a lost battle, the node card shows the try
 count (for example `TRY 3/10`).
+
+### Simulation
+
+The same layout for Battle Simulation: the picture of the game, the screen, the current
+simulation and stage, the attempts left today, and the number of stages cleared in this session.
+A row of five chips shows each simulation: it glows while the bot plays it, it is hollow when
+the simulation is finished, and it is grey and crossed out when the simulation is closed today.
+After a lost battle, the stage card shows the try count (for example `TRY 2/5`).
 
 ### Log
 
@@ -370,13 +416,14 @@ The ☾ / ☀ button at the top right switches between the light and the dark th
 | **Shop** | The order of the Tune-up shop menus (▲ ▼ change it; Daily is never visited). OFF skips a menu. Click a tab (in Mining: an item) to skip it (✕) or to buy there again (✓). Drag a tab sideways, or press ◀, to buy there earlier. "Every item maxed" counts only the switched-on items. |
 | **Support** | Borrow ON or OFF, and the units to borrow after a boss, best first. Click a unit to edit it. On "Select type", the bot selects the unit's type. On "Select attribute", it selects the unit's attribute. Then it joins the unit by name (the card title) from the first 4 helpers. If no helper matches, it presses *Leave*. The owner is optional: an empty owner accepts any owner. With borrowing off, the bot always presses *Leave*. |
 | **Story** | *Retry a lost battle up to N times* (1–999, default 10). A victory resets the count. |
+| **Simulation** | *Retry a lost stage up to N times* (1–10, default 5). Then the bot goes to the next open simulation. A victory resets the count. |
 | **General** | *Raise the Start Area by*: when every switched-on Tune-up item is at its maximum, the Start Area goes up by this number of floors (1–200). *Exit a run early*: on Select Route, end the run (*Suspend*, then *End Dive*) after this number of allies died. *Stop key*: press *Change…*, then press the new key. Esc cancels. *Keep session logs*: the number of logs to keep. At the next Start, the bot deletes the oldest logs and their pictures. It never deletes other files in `logs/`. |
 
 ## Files
 
 | Path | Content |
 |---|---|
-| `config/settings.yaml` | Timings, timeouts, `area_step`, `exit_after_deaths`, `stop_key`, `log_keep`, `input_mode`, `story_attempts`, `check_updates`. |
+| `config/settings.yaml` | Timings, timeouts, `area_step`, `exit_after_deaths`, `stop_key`, `log_keep`, `input_mode`, `story_attempts`, `sim_attempts`, `check_updates`. |
 | `config/relic_priority.yaml` | The relic order. |
 | `config/route_priority.yaml` | The relic icon order for routes, and `enabled`. |
 | `config/shop_priority.yaml` | The order of the shop menus and tabs. `enabled: false` switches a menu off. `skip_tabs` skips tabs. For Mining, `items` sets the buying order and `skip_items` skips items. The bot checks this file at start. |
@@ -459,7 +506,7 @@ You can delete them: the next build makes them again. On Windows, delete
 `tests/regression.py` replays screenshots offline and prints what the bot would do. Compare
 the output before and after a change. The screenshots (`reference/`) are not in the repository,
 because they show account data. Put your own screenshots in `reference/` (Story screenshots
-in `reference/story/`).
+in `reference/story/`, Battle Simulation screenshots in `reference/simulation/`).
 
 ## Technical notes
 

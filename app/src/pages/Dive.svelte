@@ -1,13 +1,13 @@
 <script lang="ts">
   // Dive: the game's picture, the screen it's on with the route trail, Ore, and RAMI's text box
   // with Start / Stop / Control.
-  import { app, GREETING, STORY_GREETING } from "../lib/store.svelte.ts";
+  import { app, greet, GREETING } from "../lib/store.svelte.ts";
   import { SCREEN_TAGS, screenName } from "../lib/wording.ts";
   import Trail from "../lib/Trail.svelte";
   import logo from "../../../assets/logo.png";
 
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
-  if (!app.running && app.line.text === STORY_GREETING.text) app.say(GREETING);
+  greet(GREETING);
 
   // the picture: two layers crossfading, the new one shown once it has loaded
   let pics = $state<[string | null, string | null]>([null, null]);

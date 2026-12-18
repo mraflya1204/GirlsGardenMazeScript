@@ -1,14 +1,14 @@
 <script lang="ts">
   // Story: the Main Quest, node after node. Same layout as Dive: the game's picture, the screen
   // it's on (a film strip instead of the route), the node instead of Ore, RAMI with Start / Stop.
-  import { app, GREETING, STORY_GREETING } from "../lib/store.svelte.ts";
+  import { app, greet, STORY_GREETING } from "../lib/store.svelte.ts";
   import { SCREEN_TAGS, screenName } from "../lib/wording.ts";
   import logo from "../../../assets/logo.png";
 
   const motion = !matchMedia("(prefers-reduced-motion: reduce)").matches;
 
   // RAMI greets for this tab while nothing is running
-  if (!app.running && app.line.text === GREETING.text) app.say(STORY_GREETING);
+  greet(STORY_GREETING);
 
   let pics = $state<[string | null, string | null]>([null, null]);
   let front = $state(0);
@@ -87,7 +87,7 @@
       <span>{typed}</span>{#if done}{#if app.line.kao}{" "}<span class="kao-in">{app.line.kao}</span>{/if}<span class="next">▼</span>{/if}
     </div>
     <div class="controls">
-      <button class="btn primary" id="start" disabled={app.running} onclick={() => app.start(true)}
+      <button class="btn primary" id="start" disabled={app.running} onclick={() => app.start("story")}
         title={busyElsewhere ? "Maze Dive is running" : "Start the story (Ctrl+Enter). Open Main Quest in the game first."}>Start <small class="kao-btn">(•̀ᴗ•́)و</small></button>
       <button class="btn stop" disabled={!app.running || app.status === "stopping"} onclick={() => app.stop()}
         title="Stop after the current step ({stopKey} key)">Stop <small class="kao-btn">(˘ω˘)</small></button>

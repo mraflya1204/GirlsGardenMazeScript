@@ -3,12 +3,13 @@
   import Deco from "./lib/Deco.svelte";
   import Dive from "./pages/Dive.svelte";
   import Story from "./pages/Story.svelte";
+  import Simulation from "./pages/Simulation.svelte";
   import Log from "./pages/Log.svelte";
   import History from "./pages/History.svelte";
   import Settings from "./pages/Settings.svelte";
   import logo from "../../assets/logo.png";
 
-  const TABS = [["dive", "Dive"], ["story", "Story"], ["log", "Log"], ["history", "History"], ["settings", "Settings"]] as const;
+  const TABS = [["dive", "Dive"], ["story", "Story"], ["sim", "Simulation"], ["log", "Log"], ["history", "History"], ["settings", "Settings"]] as const;
   const PILL: Record<string, string> = { idle: "idle", running: "run", paused: "pause", stopping: "stopping", stopped: "stopped", problem: "problem" };
 
   let theme = $state<"light" | "dark">((localStorage.getItem("theme") as "light" | "dark") ?? "light");
@@ -23,8 +24,8 @@
 
   function keys(e: KeyboardEvent) {
     const typing = e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement;
-    if (e.ctrlKey && /^[1-5]$/.test(e.key)) { app.tab = TABS[+e.key - 1][0]; e.preventDefault(); return; }
-    if (e.ctrlKey && e.key === "Enter") { app.start(app.tab === "story"); e.preventDefault(); return; }
+    if (e.ctrlKey && /^[1-6]$/.test(e.key)) { app.tab = TABS[+e.key - 1][0]; e.preventDefault(); return; }
+    if (e.ctrlKey && e.key === "Enter") { app.start(app.tab === "story" || app.tab === "sim" ? app.tab : "dive"); e.preventDefault(); return; }
     if (typing || e.ctrlKey || e.altKey || e.metaKey) return;
     const key = app.config?.stop_key ?? "End";
     const pressed = e.key.length === 1 ? e.key.toLowerCase() : e.key.replace("ScrollLock", "Scroll_Lock");
@@ -56,6 +57,7 @@
 
   {#if app.tab === "dive"}<Dive />
   {:else if app.tab === "story"}<Story />
+  {:else if app.tab === "sim"}<Simulation />
   {:else if app.tab === "log"}<Log />
   {:else if app.tab === "history"}<History />
   {:else}<Settings />{/if}
